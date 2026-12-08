@@ -123,16 +123,12 @@ namespace eAutoShop.Worker.Services
                 {
                     Console.WriteLine($"Greška prilikom obrade RabbitMQ poruke: {exception.Message}");
 
-                    await _channel.BasicNackAsync(
-                        deliveryTag: ea.DeliveryTag,
-                        multiple: false,
-                        requeue: false);
+                    await _channel.BasicNackAsync(deliveryTag: ea.DeliveryTag,multiple: false,requeue: false);
                 }
             };
 
-            await _channel.BasicConsumeAsync(
-                queue: "generate_product_report",
-                autoAck: false,
+            await _channel.BasicConsumeAsync(queue: "generate_product_report", 
+                autoAck: false, 
                 consumer: consumer,
                 cancellationToken: stoppingToken);
 

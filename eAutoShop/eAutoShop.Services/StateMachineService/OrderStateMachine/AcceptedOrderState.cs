@@ -19,12 +19,9 @@ namespace eAutoShop.Services.StateMachineService.OrderStateMachine
 
         public override async Task<OrderModel> SoftDelete(Order entity, string role)
         {
-            role = role?.Trim().ToLowerInvariant()
-            ?? throw new UserException("Invalid role.");
+            role = role?.Trim().ToLowerInvariant() ?? throw new UserException("Invalid role.");
 
-            if (role == UserRoles.Salesperson ||
-                role == UserRoles.Technician ||
-                role == UserRoles.Manager)
+            if (role == UserRoles.Salesperson || role == UserRoles.Technician || role == UserRoles.Manager)
             {
                 entity.DeletedByShop = true;
             }

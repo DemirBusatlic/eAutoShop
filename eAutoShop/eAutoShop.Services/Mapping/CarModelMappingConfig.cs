@@ -15,8 +15,7 @@ namespace eAutoShop.Services.Mapping
         {
             config.NewConfig<CarModel, CarModelModel>()
                 .Map(
-                    destination => destination.CarManufacturerName,
-                    source => source.CarManufacturer.Name);
+                    destination => destination.CarManufacturerName, source => source.CarManufacturer.Name);
         }
     }
 }

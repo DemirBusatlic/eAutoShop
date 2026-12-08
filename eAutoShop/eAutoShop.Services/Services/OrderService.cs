@@ -97,10 +97,7 @@ namespace eAutoShop.Services.Services
 
             if (role == UserRoles.Customer)
             {
-                return query.Where(o =>
-                    o.Customer != null &&
-                    o.Customer.Username == username &&
-                    !o.DeletedByCustomer);
+                return query.Where(o => o.Customer != null && o.Customer.Username == username && !o.DeletedByCustomer);
             }
 
             return query.Where(o => !o.DeletedByShop);

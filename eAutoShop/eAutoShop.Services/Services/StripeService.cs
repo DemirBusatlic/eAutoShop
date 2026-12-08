@@ -67,9 +67,7 @@ namespace eAutoShop.Services.Services
                 throw new UserException("You cannot pay for another user's order.");
             }
 
-            if (order.State == OrderStates.OnHold ||
-                order.State == OrderStates.Accepted ||
-                order.State == OrderStates.Completed)
+            if (order.State == OrderStates.OnHold || order.State == OrderStates.Accepted || order.State == OrderStates.Completed)
             {
                 throw new UserException("Order is already paid.");
             }
@@ -140,9 +138,7 @@ namespace eAutoShop.Services.Services
             }
 
             
-            if (order.State == OrderStates.OnHold ||
-                order.State == OrderStates.Accepted ||
-                order.State == OrderStates.Completed)
+            if (order.State == OrderStates.OnHold || order.State == OrderStates.Accepted || order.State == OrderStates.Completed)
             {
                 return _mapper.Map<OrderModel>(order);
             }

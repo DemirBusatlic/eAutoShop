@@ -10,21 +10,13 @@ namespace eAutoShop.Services.Mapping
         {
             config.NewConfig<AutoShopService, AutoShopServiceModel>()
                 .Map(
-                    destination => destination.ServiceTypeName,
-                    source => source.ServiceType != null
-                        ? source.ServiceType.Name
-                        : string.Empty
+                    destination => destination.ServiceTypeName, source => source.ServiceType != null ? source.ServiceType.Name : string.Empty
                 )
                 .Map(
-                    destination => destination.ImageData,
-                    source => source.Image != null &&
-                              source.Image.Length > 0
-                        ? Convert.ToBase64String(source.Image)
-                        : null
+                    destination => destination.ImageData, source => source.Image != null && source.Image.Length > 0 ? Convert.ToBase64String(source.Image) : null
                 )
                 .Map(
-                    destination => destination.Duration,
-                    source => source.Duration.ToTimeSpan()
+                    destination => destination.Duration, source => source.Duration.ToTimeSpan()
                 );
         }
     }

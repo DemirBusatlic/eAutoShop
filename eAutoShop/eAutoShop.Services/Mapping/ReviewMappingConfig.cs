@@ -10,31 +10,18 @@ namespace eAutoShop.Services.Mapping
         {
             config.NewConfig<StaffReview, StaffReviewModel>()
                 .Map(
-                    destination => destination.UserName,
-                    source => source.User != null
-                        ? source.User.Username
-                        : null
+                    destination => destination.UserName, source => source.User != null ? source.User.Username : null
                 )
                 .Map(
-                    destination => destination.EmployeeName,
-                    source => source.Employee != null
-                        ? source.Employee.Name + " " +
-                          source.Employee.Surname
-                        : null
+                    destination => destination.EmployeeName, source => source.Employee != null ? source.Employee.Name + " " + source.Employee.Surname : null
                 );
 
             config.NewConfig<ProductReview, ProductReviewModel>()
                 .Map(
-                    destination => destination.UserName,
-                    source => source.User != null
-                        ? source.User.Username
-                        : null
+                    destination => destination.UserName, source => source.User != null ? source.User.Username : null
                 )
                 .Map(
-                    destination => destination.ProductName,
-                    source => source.Product != null
-                        ? source.Product.Name
-                        : null
+                    destination => destination.ProductName, source => source.Product != null ? source.Product.Name : null
                 );
         }
     }

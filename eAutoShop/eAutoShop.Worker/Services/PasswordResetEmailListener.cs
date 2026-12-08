@@ -125,12 +125,7 @@ namespace eAutoShop.Worker.Services
                 }
                 catch (Exception exception)
                 {
-                    _logger.LogWarning(
-                        exception,
-                        "Password reset email attempt {Attempt}/{MaximumAttempts} failed for {Email}.",
-                        attempt,
-                        MaximumAttempts,
-                        notification.Email);
+                    _logger.LogWarning(exception,"Password reset email attempt {Attempt}/{MaximumAttempts} failed for {Email}.", attempt,MaximumAttempts, notification.Email);
 
                     if (attempt < MaximumAttempts)
                     {

@@ -40,16 +40,12 @@ namespace eAutoShop.Services.Services
         {
             if (!string.IsNullOrWhiteSpace(search?.Starts))
             {
-                query = query.Where(x =>
-                    x.Name != null &&
-                    x.Name.StartsWith(search.Starts));
+                query = query.Where(x =>x.Name != null && x.Name.StartsWith(search.Starts));
             }
 
             if (!string.IsNullOrWhiteSpace(search?.Contains))
             {
-                query = query.Where(x =>
-                    x.Name != null &&
-                    x.Name.Contains(search.Contains));
+                query = query.Where(x => x.Name != null && x.Name.Contains(search.Contains));
             }
 
             if (!string.IsNullOrWhiteSpace(search?.State))
@@ -61,30 +57,24 @@ namespace eAutoShop.Services.Services
 
             if (search?.WithDiscount.HasValue == true)
             {
-                query = search.WithDiscount.Value
-                    ? query.Where(x => x.Discount > 0)
-                    : query.Where(x => x.Discount == 0);
+                query = search.WithDiscount.Value ? query.Where(x => x.Discount > 0) : query.Where(x => x.Discount == 0);
             }
 
             if (search?.ProductCategoryId.HasValue == true && search.ProductCategoryId.Value > 0)
             {
-                query = query.Where(x =>x.ProductCategoryId == search.ProductCategoryId.Value);
+                query = query.Where(x => x.ProductCategoryId == search.ProductCategoryId.Value);
             }
 
             if (search?.CarModelIds != null &&
                 search.CarModelIds.Count > 0)
             {
-                var ids = search.CarModelIds
-                    .Distinct()
-                    .ToList();
+                var ids = search.CarModelIds.Distinct().ToList();
 
                 query = query.Where(x =>x.CarModels.Any(cm => ids.Contains(cm.Id)));
             }
             else if (search?.CarManufacturerId.HasValue == true &&search.CarManufacturerId.Value > 0)
             {
-                query = query.Where(x =>
-                    x.CarModels.Any(cm =>
-                        cm.CarManufacturerId == search.CarManufacturerId.Value));
+                query = query.Where(x =>x.CarModels.Any(cm => cm.CarManufacturerId == search.CarManufacturerId.Value));
             }
 
             query = query.OrderBy(x => x.Name);

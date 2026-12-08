@@ -37,9 +37,7 @@ namespace eAutoShop.Services.Services
 
                 if (!orders.Any())
                 {
-                    throw new UserException(
-                        "Nema dovoljno završenih narudžbi za " +
-                        "treniranje sistema preporuke.");
+                    throw new UserException("Nema dovoljno završenih narudžbi za " + "treniranje sistema preporuke.");
                 }
 
                 var data = new List<ProductEntry>();
@@ -75,9 +73,7 @@ namespace eAutoShop.Services.Services
 
                 if (!data.Any())
                 {
-                    throw new UserException(
-                        "Nema dovoljno povezanih proizvoda za " +
-                        "treniranje sistema preporuke.");
+                    throw new UserException("Nema dovoljno povezanih proizvoda za " + "treniranje sistema preporuke.");
                 }
 
                 var trainData =mlContext.Data.LoadFromEnumerable(data);
@@ -112,16 +108,11 @@ namespace eAutoShop.Services.Services
 
                     var productsModelPath = Path.Combine(modelsPath,"productsmodel.zip");
 
-                    mlContext.Model.Save(
-                        model,
-                        trainData.Schema,
-                        productsModelPath);
+                    mlContext.Model.Save(model, trainData.Schema, productsModelPath);
                 }
                 catch
                 {
-                    throw new UserException(
-                        "Model preporuka nije moguće sačuvati. " +
-                        "Pokušajte ponovo kasnije.");
+                    throw new UserException("Model preporuka nije moguće sačuvati. " + "Pokušajte ponovo kasnije.");
                 }
             }
             finally

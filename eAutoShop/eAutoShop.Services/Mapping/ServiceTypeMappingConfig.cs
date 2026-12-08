@@ -12,11 +12,7 @@ namespace eAutoShop.Services.Mapping
         {
             config.NewConfig<ServiceType, ServiceTypeModel>()
                 .Map(
-                    destination => destination.Image,
-                    source => source.Image != null &&
-                              source.Image.Length > 0
-                        ? Convert.ToBase64String(source.Image)
-                        : string.Empty);
+                    destination => destination.Image, source => source.Image != null && source.Image.Length > 0 ? Convert.ToBase64String(source.Image) : string.Empty);
 
             config.NewConfig<ServiceTypeInsertRequest, ServiceType>()
                 .Ignore(destination => destination.Image);

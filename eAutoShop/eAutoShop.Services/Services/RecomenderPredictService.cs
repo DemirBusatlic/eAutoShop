@@ -29,9 +29,7 @@ namespace eAutoShop.Services.Services
         {
             var purchasedProductIds = await _context.Orders
                 .AsNoTracking()
-                .Where(order =>
-                    order.CustomerId == customerId &&
-                    order.State == OrderStates.Completed)
+                .Where(order =>order.CustomerId == customerId && order.State == OrderStates.Completed)
                 .SelectMany(order => order.OrderItems)
                 .Select(orderItem => orderItem.ProductId)
                 .Distinct()
@@ -42,13 +40,11 @@ namespace eAutoShop.Services.Services
                 return EmptyResult();
             }
 
-            var sourceProductId = purchasedProductIds[
-                Random.Shared.Next(purchasedProductIds.Count)];
+            var sourceProductId = purchasedProductIds[Random.Shared.Next(purchasedProductIds.Count)];
 
             var sourceProduct = await _context.Products
                 .AsNoTracking()
-                .FirstOrDefaultAsync(product =>
-                    product.Id == sourceProductId);
+                .FirstOrDefaultAsync(product =>product.Id == sourceProductId);
 
             if (sourceProduct == null)
             {
@@ -60,9 +56,7 @@ namespace eAutoShop.Services.Services
                 .Include(product => product.ProductCategory)
                 .Include(product => product.CarModels)
                 .ThenInclude(carModel => carModel.CarManufacturer)
-                .Where(product =>
-                product.State == ProductStates.Active &&
-                product.Id != sourceProductId)
+                .Where(product =>product.State == ProductStates.Active && product.Id != sourceProductId)
                 .ToListAsync();
 
             if (candidateProducts.Count == 0)
@@ -76,25 +70,12 @@ namespace eAutoShop.Services.Services
 
             var coPurchaseCounts = await _context.Orders
                 .AsNoTracking()
-                .Where(order =>
-                    order.State == OrderStates.Completed &&
-                    order.OrderItems.Any(orderItem =>
-                        orderItem.ProductId == sourceProductId))
+                .Where(order => order.State == OrderStates.Completed &&order.OrderItems.Any(orderItem => orderItem.ProductId == sourceProductId))
                 .SelectMany(order => order.OrderItems
-                    .Where(orderItem =>
-                        orderItem.ProductId != sourceProductId &&
-                        candidateProductIds.Contains(
-                            orderItem.ProductId))
-                    .Select(orderItem => new
-                    {
-                        orderItem.ProductId,
-                        OrderId = order.Id
-                    }))
+                    .Where(orderItem =>orderItem.ProductId != sourceProductId &&candidateProductIds.Contains(orderItem.ProductId))
+                    .Select(orderItem => new{orderItem.ProductId, OrderId = order.Id}))
                 .GroupBy(item => item.ProductId)
-                .Select(group => new
-                {
-                    ProductId = group.Key,
-                    Count = group
+                .Select(group => new{ProductId = group.Key, Count = group
                         .Select(item => item.OrderId)
                         .Distinct()
                         .Count()
@@ -117,19 +98,13 @@ namespace eAutoShop.Services.Services
 
             if (rankedProducts.Count < 3)
             {
-                AddMlRecommendations(
-                    sourceProductId,
-                    candidateProducts,
-                    rankedProducts);
+                AddMlRecommendations(sourceProductId,candidateProducts,rankedProducts);
             }
 
-            var mappedProducts =
-                _mapper.Map<List<ProductModel>>(rankedProducts);
+            var mappedProducts = _mapper.Map<List<ProductModel>>(rankedProducts);
 
             var coPurchaseCountByProductId = coPurchaseCounts
-                .ToDictionary(
-                    item => item.ProductId,
-                    item => item.Count);
+                .ToDictionary(item => item.ProductId, item => item.Count);
 
             foreach (var product in mappedProducts)
             {
@@ -159,36 +134,22 @@ namespace eAutoShop.Services.Services
         {
             try
             {
-                var modelPath = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "RecommenderModels",
-                    "productsmodel.zip");
+                var modelPath = Path.Combine( AppDomain.CurrentDomain.BaseDirectory,"RecommenderModels","productsmodel.zip");
 
-                var model = MlContext.Model.Load(
-                    modelPath,
-                    out _);
+                var model = MlContext.Model.Load(modelPath, out _);
 
-                var predictionEngine =
-                    MlContext.Model.CreatePredictionEngine<
-                        ProductEntry,
-                        CopurchasePrediction>(model);
+                var predictionEngine =MlContext.Model.CreatePredictionEngine<ProductEntry, CopurchasePrediction>(model);
 
-                var selectedProductIds = rankedProducts
-                    .Select(product => product.Id)
-                    .ToHashSet();
+                var selectedProductIds = rankedProducts.Select(product => product.Id).ToHashSet();
 
-                var additionalProducts = candidateProducts
-                    .Where(product =>
-                        !selectedProductIds.Contains(product.Id))
+                var additionalProducts = candidateProducts.Where(product => !selectedProductIds.Contains(product.Id))
                     .Select(product =>
                     {
                         var prediction = predictionEngine.Predict(
                             new ProductEntry
                             {
-                                ProductId =
-                                    (uint)sourceProductId,
-                                CoPurchaseProductId =
-                                    (uint)product.Id
+                                ProductId =(uint)sourceProductId,
+                                CoPurchaseProductId =(uint)product.Id
                             });
 
                         return new

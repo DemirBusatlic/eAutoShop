@@ -10,46 +10,33 @@ namespace eAutoShop.Services.Mapping
         {
             config.NewConfig<Order, OrderModel>()
                 .Map(
-                    destination => destination.Username,
-                    source => source.Customer != null
-                   ? source.Customer.Username
-                   : string.Empty
+                    destination => destination.Username, source => source.Customer != null ? source.Customer.Username : string.Empty
                 )
                 .Map(
-                    destination => destination.ShippingCity,
-                    source => source.City.Name
+                    destination => destination.ShippingCity,source => source.City.Name
                 )
                 .Map(
-                    destination => destination.ShippingPostalCode,
-                    source => source.PostalCode
+                    destination => destination.ShippingPostalCode, source => source.PostalCode
                 );
 
             config.NewConfig<OrderItem, OrderItemModel>()
                  .Map(
-                    destination => destination.ProductName,
-                     source => source.Product.Name
+                    destination => destination.ProductName, source => source.Product.Name
                      )
                   .Map(
-                  destination => destination.TotalItemsPrice,
-                  source => source.TotalItemPrice
+                  destination => destination.TotalItemsPrice, source => source.TotalItemPrice
                     )
                   .Map(
-                   destination => destination.TotalItemsPriceDiscounted,
-                   source => source.TotalItemPriceDiscounted
+                   destination => destination.TotalItemsPriceDiscounted, source => source.TotalItemPriceDiscounted
                    )
                    .Map(
-                   destination => destination.HasProductReview,
-                   source => source.ProductReview != null
+                   destination => destination.HasProductReview, source => source.ProductReview != null
                    );
 
             config.NewConfig<Order, OrderBasicInfoModel>()
                 .Map(
-                    destination => destination.Username,
-                    source => source.Customer != null
-                        ? source.Customer.Username
-                        : string.Empty
-                )
-                .Ignore(destination => destination.Items);
+                    destination => destination.Username, source => source.Customer != null ? source.Customer.Username : string.Empty
+                ).Ignore(destination => destination.Items);
         }
     }
 }

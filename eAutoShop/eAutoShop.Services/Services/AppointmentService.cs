@@ -49,10 +49,7 @@ namespace eAutoShop.Services.Services
 
             if (!string.IsNullOrWhiteSpace(search.EmployeeUsername))
             {
-                query = query.Where(x =>
-                    x.Employee != null &&
-                    x.Employee.Username.Contains(search.EmployeeUsername) &&
-                    !x.DeletedByShop);
+                query = query.Where(x => x.Employee != null && x.Employee.Username.Contains(search.EmployeeUsername) && !x.DeletedByShop);
             }
 
             if (!string.IsNullOrWhiteSpace(search.State))

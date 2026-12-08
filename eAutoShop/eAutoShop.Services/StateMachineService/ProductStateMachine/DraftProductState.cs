@@ -98,11 +98,7 @@ namespace eAutoShop.Services.StateMachineService.ProductStateMachine
 
         public override async Task<ProductModel> Activate(Product entity)
         {
-            var isValid =
-                !string.IsNullOrWhiteSpace(entity.Description) &&
-                entity.CarModels != null &&
-                entity.CarModels.Any() &&
-                entity.ProductCategoryId > 0;
+            var isValid =!string.IsNullOrWhiteSpace(entity.Description) && entity.CarModels != null && entity.CarModels.Any() && entity.ProductCategoryId > 0;
 
             if (!isValid)
             {

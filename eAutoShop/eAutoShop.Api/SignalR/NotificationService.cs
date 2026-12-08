@@ -45,21 +45,9 @@ namespace eAutoShop.Api.SignalR
             await _hubContext.Clients.Users(customers.Select(x => x.Username)).SendAsync("newNotification",new{Title = title,Message = message,Type = type,CreatedAt = createdAt });
         }
 
-        public async Task SendUserNotification(
-            int userId,
-            string message,
-            string type
-        )
+        public async Task SendUserNotification(int userId, string message, string type)
         {
-            var user = await _context.Users
-                .AsNoTracking()
-                .Where(x => x.Id == userId)
-                .Select(x => new
-                {
-                    x.Id,
-                    x.Username
-                })
-                .FirstOrDefaultAsync();
+            var user = await _context.Users.AsNoTracking().Where(x => x.Id == userId).Select(x => new{x.Id, x.Username}).FirstOrDefaultAsync();
 
             if (user == null || string.IsNullOrWhiteSpace(user.Username))
             {

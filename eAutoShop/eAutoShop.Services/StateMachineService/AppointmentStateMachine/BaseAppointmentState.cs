@@ -93,11 +93,8 @@ namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
 
             var appointments = await _context.Appointments
                 .Where(x =>
-                    (!excludedAppointmentId.HasValue ||
-                     x.Id != excludedAppointmentId.Value) &&
-                    (x.State == AppointmentStates.Pending ||
-                     x.State == AppointmentStates.Confirmed ||
-                     x.State == AppointmentStates.Ongoing) &&
+                    (!excludedAppointmentId.HasValue || x.Id != excludedAppointmentId.Value) &&
+                    (x.State == AppointmentStates.Pending || x.State == AppointmentStates.Confirmed || x.State == AppointmentStates.Ongoing) &&
                     x.ReservationDate >= earliestPossibleStart &&
                     x.ReservationDate < reservationEnd).ToListAsync();
 

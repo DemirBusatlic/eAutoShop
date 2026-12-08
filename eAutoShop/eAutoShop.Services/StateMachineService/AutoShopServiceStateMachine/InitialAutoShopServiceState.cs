@@ -47,9 +47,7 @@ namespace eAutoShop.Services.StateMachineService.AutoShopServiceStateMachine
 
             entity.DiscountedPrice = discount > 0 ? Math.Round(entity.Price * (1 - discount), 2) : entity.Price;
 
-            entity.Image = !string.IsNullOrWhiteSpace(request.ImageData)
-                ? ImageValidator.Parse(request.ImageData)
-                : Array.Empty<byte>();
+            entity.Image = !string.IsNullOrWhiteSpace(request.ImageData) ? ImageValidator.Parse(request.ImageData) : Array.Empty<byte>();
 
             _context.AutoShopServices.Add(entity);
 

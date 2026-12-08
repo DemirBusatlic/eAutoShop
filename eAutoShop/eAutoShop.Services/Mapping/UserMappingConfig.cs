@@ -11,22 +11,13 @@ namespace eAutoShop.Services.Mapping
         {
             config.NewConfig<User, UserModel>()
                 .Map(
-                    destination => destination.Image,
-                    source => source.Image != null
-                        ? Convert.ToBase64String(source.Image)
-                        : null
+                    destination => destination.Image, source => source.Image != null ? Convert.ToBase64String(source.Image) : null
                 )
                 .Map(
-                    destination => destination.CityName,
-                    source => source.City != null
-                        ? source.City.Name
-                        : null
+                    destination => destination.CityName, source => source.City != null ? source.City.Name : null
                 )
                 .Map(
-                    destination => destination.RoleName,
-                    source => source.Role != null
-                        ? source.Role.Name
-                        : null
+                    destination => destination.RoleName, source => source.Role != null ? source.Role.Name : null
                 );
         }
     }

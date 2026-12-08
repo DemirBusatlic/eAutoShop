@@ -15,14 +15,10 @@ namespace eAutoShop.Services.Mapping
         {
             config.NewConfig<EmployeeTask, EmployeeTaskModel>()
                 .Map(
-                    destination => destination.EmployeeName,
-                    source => source.Employee.Name + " " +
-                              source.Employee.Surname
+                    destination => destination.EmployeeName, source => source.Employee.Name + " " + source.Employee.Surname
                 )
                 .Map(
-                    destination => destination.CreatedByName,
-                    source => source.CreatedBy.Name + " " +
-                              source.CreatedBy.Surname
+                    destination => destination.CreatedByName, source => source.CreatedBy.Name + " " + source.CreatedBy.Surname
                 );
         }
     }

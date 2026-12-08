@@ -227,11 +227,7 @@ builder.Services.AddControllers(options =>
 
 if (string.IsNullOrWhiteSpace(stripeSecretKey) ||string.IsNullOrWhiteSpace(stripePublishableKey))
 {
-    throw new InvalidOperationException(
-        "Stripe konfiguracija nije potpuna. " +
-        "Provjerite STRIPE_SECRET_KEY i " +
-        "STRIPE_PUBLISHABLE_KEY."
-    );
+    throw new InvalidOperationException("Stripe konfiguracija nije potpuna. " + "Provjerite STRIPE_SECRET_KEY i " + "STRIPE_PUBLISHABLE_KEY.");
 }
 
 builder.Services.Configure<StripeSettings>(options =>
@@ -245,9 +241,7 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
 {
-    options.AddSecurityDefinition(
-        "Bearer",
-        new OpenApiSecurityScheme
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {
             Name = "Authorization",
             Type = SecuritySchemeType.Http,

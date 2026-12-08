@@ -97,8 +97,7 @@ namespace eAutoShop.Services.Services
                 throw new UserException("New password values don't match.");
             }
 
-            var user = await _context.Users
-                .FirstOrDefaultAsync(x => x.Id == userId);
+            var user = await _context.Users.FirstOrDefaultAsync(x => x.Id == userId);
 
             if (user == null)
             {

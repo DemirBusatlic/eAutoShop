@@ -47,11 +47,7 @@ namespace eAutoShop.Services.Services
             var name = insert.Name.Trim();
             var modelYear = insert.ModelYear.Trim();
 
-            var exists = await _context.CarModels.AnyAsync(
-                x => x.Name == name &&
-                     x.ModelYear == modelYear &&
-                     x.CarManufacturerId ==
-                     insert.CarManufacturerId);
+            var exists = await _context.CarModels.AnyAsync(x => x.Name == name && x.ModelYear == modelYear && x.CarManufacturerId == insert.CarManufacturerId);
 
             if (exists)
             {
@@ -71,12 +67,7 @@ namespace eAutoShop.Services.Services
             var name = update.Name.Trim();
             var modelYear = update.ModelYear.Trim();
 
-            var exists = await _context.CarModels.AnyAsync(
-                x => x.Id != db.Id &&
-                     x.Name == name &&
-                     x.ModelYear == modelYear &&
-                     x.CarManufacturerId ==
-                     update.CarManufacturerId);
+            var exists = await _context.CarModels.AnyAsync(x => x.Id != db.Id && x.Name == name && x.ModelYear == modelYear && x.CarManufacturerId == update.CarManufacturerId);
 
             if (exists)
             {

@@ -40,103 +40,58 @@ namespace eAutoShop.Worker.Services
 
             if (request.ProductCategoryId != null)
             {
-                query = query.Where(
-                    x => x.ProductCategoryId ==
-                         request.ProductCategoryId);
+                query = query.Where(x => x.ProductCategoryId == request.ProductCategoryId);
             }
 
             if (request.ProductId != null)
             {
-                query = query.Where(
-                    x => x.Id == request.ProductId);
+                query = query.Where(x => x.Id == request.ProductId);
             }
 
             var products = await query.ToListAsync();
 
             if (!products.Any())
             {
-                await SendNotification(
-                    request.Username,
-                    "productreport",
-                    "Nema proizvoda za generisanje izvještaja.");
+                await SendNotification(request.Username, "productreport", "Nema proizvoda za generisanje izvještaja.");
 
                 return;
             }
 
             var csvReport = new StringBuilder();
 
-            csvReport.AppendLine(
-                CreateCsvRow(
-                    "ProductId",
-                    "ProductName",
-                    "Category",
-                    "Price",
-                    "Discount",
-                    "DiscountedPrice",
-                    "TotalSold",
-                    "TotalRevenue"));
+            csvReport.AppendLine(CreateCsvRow("ProductId","ProductName","Category","Price","Discount","DiscountedPrice","TotalSold","TotalRevenue"));
 
             foreach (var product in products)
             {
-                var orderItems = product.OrderItems
-                    .Where(
-                        x => x.Order.State ==
-                             OrderStates.Completed)
-                    .AsEnumerable();
+                var orderItems = product.OrderItems.Where(x => x.Order.State == OrderStates.Completed).AsEnumerable();
 
                 if (request.StartDate != null)
                 {
-                    orderItems = orderItems.Where(
-                        x => x.Order.OrderDate.Date >=
-                             request.StartDate.Value.Date);
+                    orderItems = orderItems.Where(x => x.Order.OrderDate.Date >= request.StartDate.Value.Date);
                 }
 
                 if (request.EndDate != null)
                 {
-                    orderItems = orderItems.Where(
-                        x => x.Order.OrderDate.Date <=
-                             request.EndDate.Value.Date);
+                    orderItems = orderItems.Where(x => x.Order.OrderDate.Date <= request.EndDate.Value.Date);
                 }
 
                 var totalSold = orderItems.Sum(x => x.Quantity);
 
-                var totalRevenue = orderItems.Sum(
-                    x => x.TotalItemPriceDiscounted);
+                var totalRevenue = orderItems.Sum(x => x.TotalItemPriceDiscounted);
 
-                csvReport.AppendLine(
-                    CreateCsvRow(
-                        product.Id,
-                        product.Name,
-                        product.ProductCategory?.Name ??
-                            "Bez kategorije",
-                        product.Price,
-                        product.Discount,
-                        product.DiscountedPrice,
-                        totalSold,
-                        totalRevenue.ToString(
-                            "F2",
-                            CultureInfo.InvariantCulture)));
+                csvReport.AppendLine(CreateCsvRow(product.Id, product.Name, product.ProductCategory?.Name ?? "Bez kategorije", product.Price, product.Discount, product.DiscountedPrice, totalSold, totalRevenue.ToString("F2", CultureInfo.InvariantCulture))); 
             }
 
-            _logger.LogInformation(
-                "Generisanje izvještaja na putanji {FilePath}.",
-                filePath);
+            _logger.LogInformation("Generisanje izvještaja na putanji {FilePath}.", filePath);
 
-            await WriteReportAtomically(
-                filePath,
-                csvReport.ToString());
+            await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(
-                request.Username,
-                "productreport",
-                "Izvještaj za proizvode je uspješno generisan.");
+            await SendNotification(request.Username, "productreport", "Izvještaj za proizvode je uspješno generisan.");
         }
 
-        public async Task GenerateTopSellingProductsReport(
-    ProductReportRequest request)
+        public async Task GenerateTopSellingProductsReport(ProductReportRequest request)
         {
-            const string fileName =
-                "top_selling_products_report.csv";
+            const string fileName = "top_selling_products_report.csv";
 
             var filePath = InvalidateReport(fileName);
 
@@ -144,36 +99,27 @@ namespace eAutoShop.Worker.Services
                 .Include(x => x.Product)
                 .ThenInclude(x => x.ProductCategory)
                 .Include(x => x.Order)
-                .Where(
-                    x => x.Order.State ==
-                         OrderStates.Completed)
+                .Where(x => x.Order.State == OrderStates.Completed)
                 .AsQueryable();
 
             if (request.StartDate != null)
             {
-                query = query.Where(
-                    x => x.Order.OrderDate.Date >=
-                         request.StartDate.Value.Date);
+                query = query.Where(x => x.Order.OrderDate.Date >= request.StartDate.Value.Date);
             }
 
             if (request.EndDate != null)
             {
-                query = query.Where(
-                    x => x.Order.OrderDate.Date <=
-                         request.EndDate.Value.Date);
+                query = query.Where(x => x.Order.OrderDate.Date <= request.EndDate.Value.Date);
             }
 
             if (request.ProductCategoryId != null)
             {
-                query = query.Where(
-                    x => x.Product.ProductCategoryId ==
-                         request.ProductCategoryId);
+                query = query.Where(x => x.Product.ProductCategoryId == request.ProductCategoryId);
             }
 
             if (request.ProductId != null)
             {
-                query = query.Where(
-                    x => x.ProductId == request.ProductId);
+                query = query.Where(x => x.ProductId == request.ProductId);
             }
 
             var data = await query
@@ -181,10 +127,7 @@ namespace eAutoShop.Worker.Services
                 {
                     x.ProductId,
                     ProductName = x.Product.Name,
-                    CategoryName =
-                        x.Product.ProductCategory != null
-                            ? x.Product.ProductCategory.Name
-                            : "Bez kategorije"
+                    CategoryName =x.Product.ProductCategory != null? x.Product.ProductCategory.Name : "Bez kategorije"
                 })
                 .Select(group => new
                 {
@@ -192,8 +135,7 @@ namespace eAutoShop.Worker.Services
                     group.Key.ProductName,
                     group.Key.CategoryName,
                     TotalSold = group.Sum(x => x.Quantity),
-                    TotalRevenue = group.Sum(
-                        x => x.TotalItemPriceDiscounted)
+                    TotalRevenue = group.Sum(x => x.TotalItemPriceDiscounted)
                 })
                 .OrderByDescending(x => x.TotalSold)
                 .Take(10)
@@ -201,10 +143,7 @@ namespace eAutoShop.Worker.Services
 
             if (!data.Any())
             {
-                await SendNotification(
-                    request.Username,
-                    "topsellingproductsreport",
-                    "Nema podataka za generisanje izvještaja.");
+                await SendNotification(request.Username,"topsellingproductsreport", "Nema podataka za generisanje izvještaja.");
 
                 return;
             }
@@ -212,45 +151,23 @@ namespace eAutoShop.Worker.Services
             var csvReport = new StringBuilder();
 
             csvReport.AppendLine(
-                CreateCsvRow(
-                    "ProductId",
-                    "ProductName",
-                    "Category",
-                    "TotalSold",
-                    "TotalRevenue"));
+                CreateCsvRow("ProductId", "ProductName","Category","TotalSold","TotalRevenue"));
 
             foreach (var item in data)
             {
-                csvReport.AppendLine(
-                    CreateCsvRow(
-                        item.ProductId,
-                        item.ProductName,
-                        item.CategoryName,
-                        item.TotalSold,
-                        item.TotalRevenue.ToString(
-                            "F2",
-                            CultureInfo.InvariantCulture)));
+                csvReport.AppendLine(CreateCsvRow(item.ProductId, item.ProductName, item.CategoryName, item.TotalSold, item.TotalRevenue.ToString("F2", CultureInfo.InvariantCulture)));
             }
 
-            _logger.LogInformation(
-                "Generisanje izvještaja na putanji {FilePath}.",
-                filePath);
+            _logger.LogInformation("Generisanje izvještaja na putanji {FilePath}.", filePath);
 
-            await WriteReportAtomically(
-                filePath,
-                csvReport.ToString());
+            await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(
-                request.Username,
-                "topsellingproductsreport",
-                "Izvještaj najprodavanijih proizvoda je uspješno generisan.");
+            await SendNotification(request.Username,"topsellingproductsreport", "Izvještaj najprodavanijih proizvoda je uspješno generisan.");
         }
 
-        public async Task GenerateSalesByCategoryReport(
-     ReportRequest request)
+        public async Task GenerateSalesByCategoryReport(ReportRequest request)
         {
-            const string fileName =
-                "sales_by_category_report.csv";
+            const string fileName ="sales_by_category_report.csv";
 
             var filePath = InvalidateReport(fileName);
 
@@ -258,52 +175,37 @@ namespace eAutoShop.Worker.Services
                 .Include(x => x.Product)
                 .ThenInclude(x => x.ProductCategory)
                 .Include(x => x.Order)
-                .Where(
-                    x => x.Order.State ==
-                         OrderStates.Completed)
+                .Where(x => x.Order.State ==OrderStates.Completed)
                 .AsQueryable();
 
             if (request.StartDate != null)
             {
-                query = query.Where(
-                    x => x.Order.OrderDate.Date >=
-                         request.StartDate.Value.Date);
+                query = query.Where(x => x.Order.OrderDate.Date >= request.StartDate.Value.Date);
             }
 
             if (request.EndDate != null)
             {
-                query = query.Where(
-                    x => x.Order.OrderDate.Date <=
-                         request.EndDate.Value.Date);
+                query = query.Where(x => x.Order.OrderDate.Date <= request.EndDate.Value.Date);
             }
 
-            var data = await query
-                .GroupBy(x => new
+            var data = await query.GroupBy(x => new
                 {
-                    CategoryId =
-                        x.Product.ProductCategoryId,
-                    CategoryName =
-                        x.Product.ProductCategory != null
-                            ? x.Product.ProductCategory.Name
-                            : "Bez kategorije"
+                    CategoryId =x.Product.ProductCategoryId,
+                    CategoryName =x.Product.ProductCategory != null ? x.Product.ProductCategory.Name : "Bez kategorije"
                 })
                 .Select(group => new
                 {
                     group.Key.CategoryId,
                     group.Key.CategoryName,
                     TotalSold = group.Sum(x => x.Quantity),
-                    TotalRevenue = group.Sum(
-                        x => x.TotalItemPriceDiscounted)
+                    TotalRevenue = group.Sum(x => x.TotalItemPriceDiscounted)
                 })
                 .OrderByDescending(x => x.TotalRevenue)
                 .ToListAsync();
 
             if (!data.Any())
             {
-                await SendNotification(
-                    request.Username,
-                    "salesbycategoryreport",
-                    "Nema podataka za generisanje izvještaja.");
+                await SendNotification(request.Username, "salesbycategoryreport", "Nema podataka za generisanje izvještaja.");
 
                 return;
             }
@@ -311,161 +213,91 @@ namespace eAutoShop.Worker.Services
             var csvReport = new StringBuilder();
 
             csvReport.AppendLine(
-                CreateCsvRow(
-                    "CategoryId",
-                    "CategoryName",
-                    "TotalSold",
-                    "TotalRevenue"));
+                CreateCsvRow("CategoryId","CategoryName","TotalSold","TotalRevenue"));
 
             foreach (var item in data)
             {
                 csvReport.AppendLine(
-                    CreateCsvRow(
-                        item.CategoryId,
-                        item.CategoryName,
-                        item.TotalSold,
-                        item.TotalRevenue.ToString(
-                            "F2",
-                            CultureInfo.InvariantCulture)));
+                    CreateCsvRow(item.CategoryId,item.CategoryName,item.TotalSold,item.TotalRevenue.ToString("F2", CultureInfo.InvariantCulture)));
             }
 
-            _logger.LogInformation(
-                "Generisanje izvještaja na putanji {FilePath}.",
-                filePath);
+            _logger.LogInformation("Generisanje izvještaja na putanji {FilePath}.",filePath);
 
-            await WriteReportAtomically(
-                filePath,
-                csvReport.ToString());
+            await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(
-                request.Username,
-                "salesbycategoryreport",
-                "Izvještaj prodaje po kategorijama je uspješno generisan.");
+            await SendNotification(request.Username, "salesbycategoryreport", "Izvještaj prodaje po kategorijama je uspješno generisan.");
         }
 
-        public async Task GenerateMonthlyRevenueReport(
-       ReportRequest request)
+        public async Task GenerateMonthlyRevenueReport(ReportRequest request)
         {
-            const string fileName =
-                "monthly_revenue_report.csv";
+            const string fileName ="monthly_revenue_report.csv";
 
             var filePath = InvalidateReport(fileName);
 
             var utcToday = DateTime.UtcNow.Date;
 
-            var startDate =
-                request.StartDate?.Date ??
-                utcToday.AddMonths(-1);
+            var startDate =request.StartDate?.Date ?? utcToday.AddMonths(-1);
 
-            var endDate =
-                request.EndDate?.Date ??
-                utcToday;
+            var endDate =request.EndDate?.Date ?? utcToday;
 
-            var orders = await _context.Orders
-                .Where(
-                    x => x.State == OrderStates.Completed &&
-                         x.OrderDate.Date >= startDate &&
-                         x.OrderDate.Date <= endDate)
-                .ToListAsync();
+            var orders = await _context.Orders.Where(x => x.State == OrderStates.Completed && x.OrderDate.Date >= startDate && x.OrderDate.Date <= endDate).ToListAsync();
 
             if (!orders.Any())
             {
-                await SendNotification(
-                    request.Username,
-                    "monthlyrevenuereport",
-                    "Nema narudžbi za generisanje mjesečnog izvještaja.");
+                await SendNotification(request.Username,"monthlyrevenuereport","Nema narudžbi za generisanje mjesečnog izvještaja.");
 
                 return;
             }
 
             var csvReport = new StringBuilder();
 
-            csvReport.AppendLine(
-                CreateCsvRow(
-                    "Date",
-                    "Revenue"));
+            csvReport.AppendLine(CreateCsvRow("Date", "Revenue"));
 
             for (var date = startDate;
                  date <= endDate;
                  date = date.AddDays(1))
             {
-                var dailyRevenue = orders
-                    .Where(
-                        x => x.OrderDate.Date == date.Date)
-                    .Sum(x => x.TotalAmount);
+                var dailyRevenue = orders.Where(x => x.OrderDate.Date == date.Date).Sum(x => x.TotalAmount);
 
-                csvReport.AppendLine(
-                    CreateCsvRow(
-                        date.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture),
-                        dailyRevenue.ToString(
-                            "F2",
-                            CultureInfo.InvariantCulture)));
+                csvReport.AppendLine(CreateCsvRow(date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),dailyRevenue.ToString("F2",CultureInfo.InvariantCulture)));
             }
 
-            _logger.LogInformation(
-                "Generisanje izvještaja na putanji {FilePath}.",
-                filePath);
+            _logger.LogInformation("Generisanje izvještaja na putanji {FilePath}.",filePath);
 
-            await WriteReportAtomically(
-                filePath,
-                csvReport.ToString());
+            await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(
-                request.Username,
-                "monthlyrevenuereport",
-                "Mjesečni izvještaj prihoda je uspješno generisan.");
+            await SendNotification(request.Username,"monthlyrevenuereport", "Mjesečni izvještaj prihoda je uspješno generisan.");
         }
 
-        public async Task GenerateTopCustomersReport(
-         ReportRequest request)
+        public async Task GenerateTopCustomersReport(ReportRequest request)
         {
-            const string fileName =
-                "top_customers_report.csv";
+            const string fileName ="top_customers_report.csv";
 
             var filePath = InvalidateReport(fileName);
 
             var query = _context.Orders
-                .Where(
-                    x => x.State == OrderStates.Completed)
+                .Where(x => x.State == OrderStates.Completed)
                 .AsQueryable();
 
             if (request.StartDate != null)
             {
-                query = query.Where(
-                    x => x.OrderDate.Date >=
-                         request.StartDate.Value.Date);
+                query = query.Where(x => x.OrderDate.Date >= request.StartDate.Value.Date);
             }
 
             if (request.EndDate != null)
             {
-                query = query.Where(
-                    x => x.OrderDate.Date <=
-                         request.EndDate.Value.Date);
+                query = query.Where(x => x.OrderDate.Date <= request.EndDate.Value.Date);
             }
 
             var data = await query
-                .Where(
-                    x => x.CustomerId != null &&
-                         x.Customer != null)
+                .Where(x => x.CustomerId != null && x.Customer != null)
                 .GroupBy(x => new
                 {
-                    x.CustomerId,
-                    Username = x.Customer!.Username,
-                    CustomerName =
-                        x.Customer!.Name +
-                        " " +
-                        x.Customer!.Surname
+                    x.CustomerId, Username = x.Customer!.Username, CustomerName = x.Customer!.Name +  " " + x.Customer!.Surname
                 })
                 .Select(group => new
                 {
-                    group.Key.CustomerId,
-                    group.Key.Username,
-                    group.Key.CustomerName,
-                    OrdersCount = group.Count(),
-                    TotalSpent = group.Sum(
-                        x => x.TotalAmount)
+                    group.Key.CustomerId, group.Key.Username, group.Key.CustomerName, OrdersCount = group.Count(), TotalSpent = group.Sum(x => x.TotalAmount)
                 })
                 .OrderByDescending(x => x.TotalSpent)
                 .Take(2)
@@ -473,10 +305,7 @@ namespace eAutoShop.Worker.Services
 
             if (!data.Any())
             {
-                await SendNotification(
-                    request.Username,
-                    "topcustomersreport",
-                    "Nema kupaca za generisanje izvještaja.");
+                await SendNotification(request.Username,"topcustomersreport","Nema kupaca za generisanje izvještaja.");
 
                 return;
             }
@@ -484,38 +313,19 @@ namespace eAutoShop.Worker.Services
             var csvReport = new StringBuilder();
 
             csvReport.AppendLine(
-                CreateCsvRow(
-                    "CustomerId",
-                    "Username",
-                    "CustomerName",
-                    "OrdersCount",
-                    "TotalSpent"));
+                CreateCsvRow("CustomerId","Username","CustomerName", "OrdersCount", "TotalSpent"));
 
             foreach (var item in data)
             {
                 csvReport.AppendLine(
-                    CreateCsvRow(
-                        item.CustomerId,
-                        item.Username,
-                        item.CustomerName,
-                        item.OrdersCount,
-                        item.TotalSpent.ToString(
-                            "F2",
-                            CultureInfo.InvariantCulture)));
+                    CreateCsvRow(item.CustomerId, item.Username, item.CustomerName, item.OrdersCount, item.TotalSpent.ToString("F2", CultureInfo.InvariantCulture)));
             }
 
-            _logger.LogInformation(
-                "Generisanje izvještaja na putanji {FilePath}.",
-                filePath);
+            _logger.LogInformation("Generisanje izvještaja na putanji {FilePath}.",filePath);
 
-            await WriteReportAtomically(
-                filePath,
-                csvReport.ToString());
+            await WriteReportAtomically(filePath,csvReport.ToString());
 
-            await SendNotification(
-                request.Username,
-                "topcustomersreport",
-                "Izvještaj top kupaca je uspješno generisan.");
+            await SendNotification(request.Username,"topcustomersreport", "Izvještaj top kupaca je uspješno generisan.");
         }
 
         private string InvalidateReport(string fileName)
@@ -537,19 +347,14 @@ namespace eAutoShop.Worker.Services
 
         private static string EscapeCsvField(object? value)
         {
-            var text = Convert.ToString(
-                value,
-                CultureInfo.InvariantCulture) ?? string.Empty;
+            var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
 
             if (text.Contains('"'))
             {
                 text = text.Replace("\"", "\"\"");
             }
 
-            if (text.Contains(',') ||
-                text.Contains('"') ||
-                text.Contains('\r') ||
-                text.Contains('\n'))
+            if (text.Contains(',') || text.Contains('"') || text.Contains('\r') || text.Contains('\n'))
             {
                 return $"\"{text}\"";
             }
@@ -557,25 +362,15 @@ namespace eAutoShop.Worker.Services
             return text;
         }
 
-        private static async Task WriteReportAtomically(
-            string filePath,
-            string content)
+        private static async Task WriteReportAtomically(string filePath, string content)
         {
-            var temporaryPath =
-                $"{filePath}.{Guid.NewGuid():N}.tmp";
+            var temporaryPath =$"{filePath}.{Guid.NewGuid():N}.tmp";
 
             try
             {
-                await File.WriteAllTextAsync(
-                    temporaryPath,
-                    content,
-                    new UTF8Encoding(
-                        encoderShouldEmitUTF8Identifier: true));
+                await File.WriteAllTextAsync(temporaryPath, content,new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
-                File.Move(
-                    temporaryPath,
-                    filePath,
-                    overwrite: true);
+                File.Move(temporaryPath,filePath,overwrite: true);
             }
             finally
             {

@@ -54,9 +54,7 @@ namespace eAutoShop.Services.Services
 
             if (!string.IsNullOrWhiteSpace(search?.CommentFTS))
             {
-                query = query.Where(
-                    x => x.Comment != null &&
-                         x.Comment.Contains(search.CommentFTS));
+                query = query.Where(x => x.Comment != null && x.Comment.Contains(search.CommentFTS));
             }
 
             return base.AddFilter(query, search);

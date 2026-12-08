@@ -19,51 +19,34 @@ namespace eAutoShop.Services.Services
                 _connectionTask = new Lazy<Task<IConnection>>(() => connectionFactory.CreateConnectionAsync());
             }
 
-            public Task SendReportGenerationRequest(
-                ProductReportRequest reportRequest)
+            public Task SendReportGenerationRequest(ProductReportRequest reportRequest)
             {
-                return SendMessage(
-                    queue: "generate_product_report",
-                    request: reportRequest);
+                return SendMessage(queue: "generate_product_report", request: reportRequest);
             }
 
-            public Task SendTopSellingProductsReportRequest(
-                ProductReportRequest reportRequest)
+            public Task SendTopSellingProductsReportRequest(ProductReportRequest reportRequest)
             {
-                return SendMessage(
-                    queue: "generate_top_selling_products_report",
-                    request: reportRequest);
+                return SendMessage(queue: "generate_top_selling_products_report", request: reportRequest);
             }
 
-            public Task SendSalesByCategoryReportRequest(
-                ReportRequest reportRequest)
+            public Task SendSalesByCategoryReportRequest(ReportRequest reportRequest)
             {
-                return SendMessage(
-                    queue: "generate_sales_by_category_report",
-                    request: reportRequest);
+                return SendMessage(queue: "generate_sales_by_category_report", request: reportRequest);
             }
 
-            public Task SendMonthlyRevenueReportRequest(
-                ReportRequest reportRequest)
+            public Task SendMonthlyRevenueReportRequest(ReportRequest reportRequest)
             {
-                return SendMessage(
-                    queue: "generate_monthly_revenue_report",
-                    request: reportRequest);
+                return SendMessage(queue: "generate_monthly_revenue_report", request: reportRequest);
             }
 
-            public Task SendTopCustomersReportRequest(
-                ReportRequest reportRequest)
+            public Task SendTopCustomersReportRequest(ReportRequest reportRequest)
             {
-                return SendMessage(
-                    queue: "generate_top_customers_report",
-                    request: reportRequest);
+                return SendMessage(queue: "generate_top_customers_report", request: reportRequest);
             }
 
             public Task SendPasswordResetEmail(PasswordResetEmailModel passwordResetEmail)
             {
-                return SendMessage(
-                    queue: "password_reset_email",
-                    request: passwordResetEmail);
+                return SendMessage(queue: "password_reset_email", request: passwordResetEmail);
             }
 
 
