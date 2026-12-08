@@ -1,6 +1,6 @@
 # eAutoShop
 
-eAutoShop je informacioni sistem za upravljanje prodajom automobilskih proizvoda i pružanjem autoservisnih usluga. Sistem se sastoji od ASP.NET Core API-ja, pomoćnog API-ja za generisanje izvještaja, Flutter desktop aplikacije za zaposlenike i Flutter mobilne aplikacije za kupce.
+eAutoShop je informacioni sistem za upravljanje prodajom automobilskih proizvoda i pružanjem autoservisnih usluga. Sistem se sastoji od ASP.NET Core API-ja, zasebnog .NET Workera za generisanje izvještaja i slanje emailova za reset lozinke, Flutter desktop aplikacije za zaposlenike i Flutter mobilne aplikacije za kupce.
 
 Autor: **Demir Bušatlić (IB190081)**  
 Predmet: **Razvoj softvera II**
@@ -16,6 +16,7 @@ Predmet: **Razvoj softvera II**
 - pregled i obrada narudžbi;
 - pregled, potvrđivanje, odbijanje i obrada rezervacija;
 - dodjeljivanje tehničara rezervacijama;
+- kreiranje i dodjela radnih zaduženja te pregled vlastitih zaduženja;
 - pregled i moderiranje recenzija;
 - generisanje, preuzimanje i ispis PDF izvještaja;
 - prijem obavijesti o generisanim izvještajima putem SignalR-a.
@@ -31,8 +32,8 @@ Predmet: **Razvoj softvera II**
 - pregled historije i statusa rezervacija;
 - ocjenjivanje proizvoda i zaposlenika;
 - pregled i izmjena korisničkog profila;
-- promjena lozinke;
-- prijem lokalnih SignalR obavijesti o promjenama statusa narudžbi i rezervacija.
+- promjena lozinke i reset lozinke jednokratnim kodom poslanim na email;
+- pregled trajnih obavijesti o proizvodima, narudžbama i rezervacijama te označavanje obavijesti kao pročitanih.
 
 ## Korištene tehnologije
 
@@ -40,7 +41,7 @@ Predmet: **Razvoj softvera II**
 - Entity Framework Core i Microsoft SQL Server 2022;
 - Flutter za Android i Windows aplikacije;
 - JWT autentifikacija i autorizacija zasnovana na ulogama;
-- RabbitMQ za asinhrono generisanje izvještaja;
+- RabbitMQ za asinhrono generisanje izvještaja i slanje emailova za reset lozinke;
 - SignalR za obavijesti u stvarnom vremenu;
 - Stripe sandbox za plaćanje i refundiranje;
 - ML.NET Matrix Factorization za preporuke proizvoda;
@@ -118,7 +119,7 @@ eAutoShop/
 └── docker-compose.yml
 ```
 
-Backend `.env` sadrži SQL Server, RabbitMQ, JWT i Stripe konfiguraciju.
+Backend `.env` sadrži konfiguraciju za SQL Server, RabbitMQ, JWT i Stripe. Za slanje koda za reset lozinke Worker koristi i SMTP postavke iz istog fajla: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USE_SSL`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` i `SMTP_FROM_NAME`. SMTP lozinku nemojte objavljivati u README-u niti commitovati u repozitorij.
 
 ### Mobilna konfiguracija
 
@@ -166,7 +167,7 @@ Status servisa može se provjeriti komandom:
 docker compose ps
 ```
 
-SQL Server i RabbitMQ trebaju imati status `healthy`, dok API i Helper API trebaju biti pokrenuti.
+SQL Server i RabbitMQ trebaju imati status `healthy`, dok API i Worker trebaju biti pokrenuti.
 
 Za zaustavljanje sistema koristiti:
 
@@ -181,7 +182,7 @@ docker compose down -v
 docker compose up --build
 ```
 
-Ova komanda briše podatke iz postojećeg Docker volumena.
+`docker compose down -v` briše podatke iz Compose volumena, uključujući SQL bazu i podatke RabbitMQ-a. Koristite ga samo kada namjerno želite resetovati lokalno okruženje.
 
 ### Pokretanje desktop aplikacije
 
@@ -286,6 +287,12 @@ korisnik
 
 Desktop aplikacija prihvata račune zaposlenika, dok je mobilna aplikacija namijenjena korisnicima s ulogom kupca.
 
+### Testiranje reseta lozinke
+
+Testni računi iz početne baze imaju demonstracijske email adrese koje nisu namijenjene primanju pošte. Za testiranje reseta u mobilnoj aplikaciji registrujte novog kupca s email adresom kojoj imate pristup ili se prijavite kao testni kupac i promijenite email adresu u mobilnom profilu.
+
+Odjavite se, na ekranu za prijavu odaberite **Zaboravljena lozinka** i unesite email adresu tog računa. Kod koji primite emailom unesite u aplikaciju i postavite novu lozinku. Za dostavu koda Worker mora biti pokrenut, a SMTP postavke ispravno konfigurisane.
+
 ## Stripe testno plaćanje
 
 Za testiranje plaćanja koristi se Stripe sandbox okruženje.
@@ -301,7 +308,7 @@ Ne koristiti stvarne podatke platne kartice.
 
 ## Izvještaji
 
-Desktop aplikacija omogućava generisanje izvještaja prema izabranim parametrima. Zahtjev se šalje putem RabbitMQ-a, Helper API generiše izvještaj, a desktop aplikacija dobija obavijest o završetku putem SignalR-a.
+Desktop aplikacija omogućava generisanje izvještaja prema izabranim parametrima. Zahtjev se šalje putem RabbitMQ-a, Worker generiše izvještaj, a desktop aplikacija dobija obavijest o završetku putem SignalR-a.
 
 Izvještaji se mogu pregledati, preuzeti kao PDF dokument i poslati na ispis. Generisani podaci se spremaju u zajednički direktorij:
 
@@ -311,7 +318,7 @@ eAutoShop.Worker/Reports
 
 ## Sistem preporuke
 
-Sistem preporuke koristi završene narudžbe i obrasce zajedničke kupovine proizvoda. ML.NET model se pokušava trenirati prilikom pokretanja API-ja, a mobilna aplikacija prikazuje do tri povezana proizvoda i razlog svake preporuke.
+Sistem bira početni proizvod iz završenih narudžbi prijavljenog kupca. Preporučuje do tri aktivna proizvoda prema broju zajedničkih kupovina. Ako nema dovoljno direktnih rezultata, ML.NET model može dopuniti listu. Mobilna aplikacija prikazuje razlog svake preporuke.
 
 Detaljan opis nalazi se u dokumentu:
 
