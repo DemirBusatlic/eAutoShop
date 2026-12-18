@@ -9,5 +9,6 @@ namespace eAutoShop.Model.Model
         public string Username { get; set; } = null!;
         public string NotificationType { get; set; } = null!;
         public string Message { get; set; } = null!;
+        public Guid ReportId { get; set; }
     }
 }

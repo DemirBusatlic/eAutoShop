@@ -23,6 +23,20 @@ namespace eAutoShop.Api.Controllers
         }
 
         [Authorize(Roles = UserRoles.Manager)]
+        [HttpGet]
+        public override Task<PageResult<UserModel>> Get([FromQuery] UserSearchObject? search = null)
+        {
+            return base.Get(search);
+        }
+
+        [Authorize(Roles = UserRoles.Manager)]
+        [HttpGet("{id}")]
+        public override Task<UserModel> GetById(int id)
+        {
+            return base.GetById(id);
+        }
+
+        [Authorize(Roles = UserRoles.Manager)]
         [HttpPost()]
         public async override Task<UserModel> Insert(UserInsertRequest request)
         {

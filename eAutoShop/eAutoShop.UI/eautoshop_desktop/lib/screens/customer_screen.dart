@@ -42,6 +42,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
     try {
       await Future.wait([
         context.read<UserProvider>().getCustomers(),
+        context.read<UserProvider>().getCurrentUser(),
         context.read<CityProvider>().getCities(),
       ]);
     } on CustomException catch (error) {
@@ -354,6 +355,41 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
   String? _image;
   bool _imageChanged = false;
   bool _saving = false;
+  final _password = TextEditingController();
+  final _confirmation = TextEditingController();
+  bool _changePassword = false;
+  bool _showPassword = false;
+  bool _showConfirmation = false;
+
+  bool _canChangePassword(User? user) {
+    return user != null &&
+        user.id != widget.customer.id &&
+        user.roleName?.trim().toLowerCase() == 'manager';
+  }
+
+  void _togglePasswordChange(bool? value) {
+    setState(() {
+      _changePassword = value ?? false;
+      _showPassword = false;
+      _showConfirmation = false;
+      if (!_changePassword) {
+        _password.clear();
+        _confirmation.clear();
+      }
+    });
+  }
+
+  String? _validatePassword(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Unesite novu lozinku.';
+    if (value.length < 8) return 'Lozinka mora imati najmanje 8 znakova.';
+    return null;
+  }
+
+  String? _validateConfirmation(String? value) {
+    if (value == null || value.isEmpty) return 'Potvrdite novu lozinku.';
+    return value == _password.text ? null : 'Lozinke se ne podudaraju.';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -380,6 +416,8 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
       _phone,
       _address,
       _postalCode,
+      _password,
+      _confirmation,
     ]) {
       controller.dispose();
     }
@@ -417,7 +455,12 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
       return;
     }
     setState(() => _saving = true);
+    final changePassword =
+        _changePassword &&
+        _canChangePassword(context.read<UserProvider>().currentUser);
     final request = UserUpdate(
+      newPassword: changePassword ? _password.text : null,
+      confirmNewPassword: changePassword ? _confirmation.text : null,
       username: _username.text.trim(),
       name: _name.text.trim(),
       surname: _surname.text.trim(),
@@ -509,6 +552,8 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
     IconData icon, {
     String? Function(String?)? validator,
     TextInputType? keyboardType,
+    bool obscureText = false,
+    Widget? suffixIcon,
   }) {
     return SizedBox(
       width: 320,
@@ -516,9 +561,11 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
         controller: controller,
         validator: validator,
         keyboardType: keyboardType,
+        obscureText: obscureText,
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: Icon(icon),
+          suffixIcon: suffixIcon,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.field),
           ),
@@ -540,6 +587,9 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
   @override
   Widget build(BuildContext context) {
     final cities = context.watch<CityProvider>().cities;
+    final canChange = _canChangePassword(
+      context.watch<UserProvider>().currentUser,
+    );
     return AlertDialog(
       title: const Text('Uredi kupca'),
       content: SizedBox(
@@ -659,6 +709,54 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
                     ),
                   ],
                 ),
+                if (canChange)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Izmijeni lozinku'),
+                    value: _changePassword,
+                    onChanged: _saving ? null : _togglePasswordChange,
+                  ),
+                if (canChange && _changePassword)
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 16,
+                    children: [
+                      _field(
+                        _password,
+                        'Nova lozinka',
+                        Icons.lock_outline,
+                        validator: _validatePassword,
+                        obscureText: !_showPassword,
+                        suffixIcon: IconButton(
+                          onPressed: () =>
+                              setState(() => _showPassword = !_showPassword),
+                          icon: Icon(
+                            _showPassword
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                          ),
+                        ),
+                      ),
+                      _field(
+                        _confirmation,
+                        'Potvrda nove lozinke',
+                        Icons.lock_outline,
+                        validator: _validateConfirmation,
+                        obscureText: !_showConfirmation,
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(
+                            () => _showConfirmation = !_showConfirmation,
+                          ),
+                          icon: Icon(
+                            _showConfirmation
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

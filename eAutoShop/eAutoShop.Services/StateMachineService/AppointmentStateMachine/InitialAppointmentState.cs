@@ -83,6 +83,8 @@ namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
                 throw new UserException("Total appointment duration must be less than 24 hours.");
             }
 
+            await ValidateDuplicateAppointment(customer.Id, request.ReservationDate);
+
             var shopIsAtCapacity = await IsShopAtCapacity(request.ReservationDate, totalDuration);
 
             if (shopIsAtCapacity)
@@ -128,6 +130,12 @@ namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
+            }
+            catch (DbUpdateException exception) when (IsDuplicateAppointmentException(exception))
+            {
+                await transaction.RollbackAsync();
+
+                throw new UserException("You already have an appointment at the selected date and time.");
             }
             catch
             {

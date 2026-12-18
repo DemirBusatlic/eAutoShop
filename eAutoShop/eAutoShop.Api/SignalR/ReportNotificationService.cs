@@ -11,9 +11,9 @@ namespace eAutoShop.Api.SignalR
             _hubContext = hubContext;
         }
 
-        public async Task SendServiceNotification(string username, string notificationtype, string message)
+        public async Task SendServiceNotification(string username, string notificationtype, string message, Guid reportId)
         {
-            await _hubContext.Clients.User(username).SendAsync("ReportNotification", notificationtype, message);
+            await _hubContext.Clients.User(username).SendAsync("ReportNotification", notificationtype, message, reportId.ToString("D"));
         }
     }
 }

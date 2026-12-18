@@ -36,5 +36,11 @@ namespace eAutoShop.Model.Request
         [Range(1, int.MaxValue)]
         public int? RoleId { get; set; }
 
+        [MinLength(8)]
+        public string? NewPassword { get; set; }
+
+        [Compare(nameof(NewPassword))]
+        public string? ConfirmNewPassword { get; set; }
+
     }
 }

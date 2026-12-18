@@ -12,7 +12,7 @@ namespace eAutoShop.Services.Interfaces
     {
         Task<PaymentIntentResponse> CreatePaymentIntent(int orderId, int customerId);
 
-        Task<OrderModel> VerifyPayment(int orderId, int customerId);
+        Task<(OrderModel Order, bool PaymentJustConfirmed)> VerifyPayment(int orderId, int customerId);
 
         Task CreateRefundAsync(string paymentIntentId, string idempotencyKey);
     }

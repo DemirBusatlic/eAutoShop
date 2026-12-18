@@ -1,9 +1,11 @@
-﻿using eAutoShop.Worker.Interfaces;
-using eAutoShop.Model.Model;
+﻿using eAutoShop.Model.Model;
 using eAutoShop.Model.Request;
+using eAutoShop.Model.Utilities;
 using eAutoShop.Services.Database;
 using eAutoShop.Services.Helpers;
+using eAutoShop.Worker.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Stripe.Climate;
 using System.Globalization;
 using System.Text;
 
@@ -30,7 +32,7 @@ namespace eAutoShop.Worker.Services
         {
             const string fileName = "product_report.csv";
 
-            var filePath = InvalidateReport(fileName);
+            var filePath = ReportFilePath.Build( _reportsPath, request.RequestedByUserId,request.ReportId,fileName);
 
             var query = _context.Products
                 .Include(x => x.ProductCategory)
@@ -50,9 +52,9 @@ namespace eAutoShop.Worker.Services
 
             var products = await query.ToListAsync();
 
-            if (!products.Any())
+            if (products.Count == 0)
             {
-                await SendNotification(request.Username, "productreport", "Nema proizvoda za generisanje izvještaja.");
+                await SendNotification(request.Username, "productreport", "Nema proizvoda za generisanje izvještaja.", request.ReportId);
 
                 return;
             }
@@ -86,14 +88,14 @@ namespace eAutoShop.Worker.Services
 
             await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(request.Username, "productreport", "Izvještaj za proizvode je uspješno generisan.");
+            await SendNotification(request.Username, "productreport", "Izvještaj za proizvode je uspješno generisan.", request.ReportId);
         }
 
         public async Task GenerateTopSellingProductsReport(ProductReportRequest request)
         {
             const string fileName = "top_selling_products_report.csv";
 
-            var filePath = InvalidateReport(fileName);
+            var filePath = ReportFilePath.Build(_reportsPath, request.RequestedByUserId, request.ReportId, fileName);
 
             var query = _context.OrderItems
                 .Include(x => x.Product)
@@ -141,17 +143,16 @@ namespace eAutoShop.Worker.Services
                 .Take(10)
                 .ToListAsync();
 
-            if (!data.Any())
+            if (data.Count == 0)
             {
-                await SendNotification(request.Username,"topsellingproductsreport", "Nema podataka za generisanje izvještaja.");
+                await SendNotification(request.Username,"topsellingproductsreport", "Nema podataka za generisanje izvještaja.", request.ReportId);
 
                 return;
             }
 
             var csvReport = new StringBuilder();
 
-            csvReport.AppendLine(
-                CreateCsvRow("ProductId", "ProductName","Category","TotalSold","TotalRevenue"));
+            csvReport.AppendLine(CreateCsvRow("ProductId", "ProductName","Category","TotalSold","TotalRevenue"));
 
             foreach (var item in data)
             {
@@ -162,14 +163,14 @@ namespace eAutoShop.Worker.Services
 
             await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(request.Username,"topsellingproductsreport", "Izvještaj najprodavanijih proizvoda je uspješno generisan.");
+            await SendNotification(request.Username,"topsellingproductsreport", "Izvještaj najprodavanijih proizvoda je uspješno generisan.", request.ReportId);
         }
 
         public async Task GenerateSalesByCategoryReport(ReportRequest request)
         {
             const string fileName ="sales_by_category_report.csv";
 
-            var filePath = InvalidateReport(fileName);
+            var filePath = ReportFilePath.Build(_reportsPath, request.RequestedByUserId, request.ReportId, fileName);
 
             var query = _context.OrderItems
                 .Include(x => x.Product)
@@ -203,17 +204,16 @@ namespace eAutoShop.Worker.Services
                 .OrderByDescending(x => x.TotalRevenue)
                 .ToListAsync();
 
-            if (!data.Any())
+            if (data.Count == 0)
             {
-                await SendNotification(request.Username, "salesbycategoryreport", "Nema podataka za generisanje izvještaja.");
+                await SendNotification(request.Username, "salesbycategoryreport", "Nema podataka za generisanje izvještaja.", request.ReportId);
 
                 return;
             }
 
             var csvReport = new StringBuilder();
 
-            csvReport.AppendLine(
-                CreateCsvRow("CategoryId","CategoryName","TotalSold","TotalRevenue"));
+            csvReport.AppendLine(CreateCsvRow("CategoryId","CategoryName","TotalSold","TotalRevenue"));
 
             foreach (var item in data)
             {
@@ -225,14 +225,14 @@ namespace eAutoShop.Worker.Services
 
             await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(request.Username, "salesbycategoryreport", "Izvještaj prodaje po kategorijama je uspješno generisan.");
+            await SendNotification(request.Username, "salesbycategoryreport", "Izvještaj prodaje po kategorijama je uspješno generisan.", request.ReportId);
         }
 
         public async Task GenerateMonthlyRevenueReport(ReportRequest request)
         {
             const string fileName ="monthly_revenue_report.csv";
 
-            var filePath = InvalidateReport(fileName);
+            var filePath = ReportFilePath.Build(_reportsPath, request.RequestedByUserId, request.ReportId, fileName);
 
             var utcToday = DateTime.UtcNow.Date;
 
@@ -242,9 +242,9 @@ namespace eAutoShop.Worker.Services
 
             var orders = await _context.Orders.Where(x => x.State == OrderStates.Completed && x.OrderDate.Date >= startDate && x.OrderDate.Date <= endDate).ToListAsync();
 
-            if (!orders.Any())
+            if (orders.Count == 0)
             {
-                await SendNotification(request.Username,"monthlyrevenuereport","Nema narudžbi za generisanje mjesečnog izvještaja.");
+                await SendNotification(request.Username,"monthlyrevenuereport","Nema narudžbi za generisanje mjesečnog izvještaja.", request.ReportId);
 
                 return;
             }
@@ -266,14 +266,14 @@ namespace eAutoShop.Worker.Services
 
             await WriteReportAtomically(filePath, csvReport.ToString());
 
-            await SendNotification(request.Username,"monthlyrevenuereport", "Mjesečni izvještaj prihoda je uspješno generisan.");
+            await SendNotification(request.Username,"monthlyrevenuereport", "Mjesečni izvještaj prihoda je uspješno generisan.", request.ReportId);
         }
 
         public async Task GenerateTopCustomersReport(ReportRequest request)
         {
             const string fileName ="top_customers_report.csv";
 
-            var filePath = InvalidateReport(fileName);
+            var filePath = ReportFilePath.Build(_reportsPath, request.RequestedByUserId, request.ReportId, fileName);
 
             var query = _context.Orders
                 .Where(x => x.State == OrderStates.Completed)
@@ -289,8 +289,7 @@ namespace eAutoShop.Worker.Services
                 query = query.Where(x => x.OrderDate.Date <= request.EndDate.Value.Date);
             }
 
-            var data = await query
-                .Where(x => x.CustomerId != null && x.Customer != null)
+            var data = await query.Where(x => x.CustomerId != null && x.Customer != null)
                 .GroupBy(x => new
                 {
                     x.CustomerId, Username = x.Customer!.Username, CustomerName = x.Customer!.Name +  " " + x.Customer!.Surname
@@ -303,41 +302,27 @@ namespace eAutoShop.Worker.Services
                 .Take(2)
                 .ToListAsync();
 
-            if (!data.Any())
+            if (data.Count == 0)
             {
-                await SendNotification(request.Username,"topcustomersreport","Nema kupaca za generisanje izvještaja.");
+                await SendNotification(request.Username,"topcustomersreport","Nema kupaca za generisanje izvještaja.", request.ReportId);
 
                 return;
             }
 
             var csvReport = new StringBuilder();
 
-            csvReport.AppendLine(
-                CreateCsvRow("CustomerId","Username","CustomerName", "OrdersCount", "TotalSpent"));
+            csvReport.AppendLine(CreateCsvRow("CustomerId","Username","CustomerName", "OrdersCount", "TotalSpent"));
 
             foreach (var item in data)
             {
-                csvReport.AppendLine(
-                    CreateCsvRow(item.CustomerId, item.Username, item.CustomerName, item.OrdersCount, item.TotalSpent.ToString("F2", CultureInfo.InvariantCulture)));
+                csvReport.AppendLine(CreateCsvRow(item.CustomerId, item.Username, item.CustomerName, item.OrdersCount, item.TotalSpent.ToString("F2", CultureInfo.InvariantCulture)));
             }
 
             _logger.LogInformation("Generisanje izvještaja na putanji {FilePath}.",filePath);
 
             await WriteReportAtomically(filePath,csvReport.ToString());
 
-            await SendNotification(request.Username,"topcustomersreport", "Izvještaj top kupaca je uspješno generisan.");
-        }
-
-        private string InvalidateReport(string fileName)
-        {
-            var filePath = Path.Combine(_reportsPath, fileName);
-
-            if (File.Exists(filePath))
-            {
-                File.Delete(filePath);
-            }
-
-            return filePath;
+            await SendNotification(request.Username,"topcustomersreport", "Izvještaj top kupaca je uspješno generisan.", request.ReportId);
         }
 
         private static string CreateCsvRow(params object?[] values)
@@ -364,6 +349,8 @@ namespace eAutoShop.Worker.Services
 
         private static async Task WriteReportAtomically(string filePath, string content)
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+
             var temporaryPath =$"{filePath}.{Guid.NewGuid():N}.tmp";
 
             try
@@ -380,7 +367,7 @@ namespace eAutoShop.Worker.Services
                 }
             }
         }
-        private async Task SendNotification(string? username,string notificationType,string message)
+        private async Task SendNotification(string? username, string notificationType, string message, Guid reportId)
         {
             if (string.IsNullOrWhiteSpace(username))
             {
@@ -388,11 +375,12 @@ namespace eAutoShop.Worker.Services
             }
 
             await _rabbitMQService.SendReportNotification(new ReportNotificationModel
-                {
-                    Username = username,
-                    NotificationType = notificationType,
-                    Message = message
-                });
+            {
+                Username = username,
+                NotificationType = notificationType,
+                Message = message,
+                ReportId = reportId
+            });
         }
     }
 }

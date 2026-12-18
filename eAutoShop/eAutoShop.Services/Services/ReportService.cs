@@ -1,17 +1,14 @@
-﻿using eAutoShop.Model.Request;
-using eAutoShop.Services.Database;
+﻿using System;
+using System.IO;
+using System.Threading.Tasks;
 using eAutoShop.Model.Exceptions;
+using eAutoShop.Model.Request;
+using eAutoShop.Model.Utilities;
+using eAutoShop.Services.Database;
 using eAutoShop.Services.Interfaces;
 using eAutoShop.Services.Services.eAutoShop.Services.Database;
-using MapsterMapper;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 
 namespace eAutoShop.Services.Services
 {
@@ -19,10 +16,9 @@ namespace eAutoShop.Services.Services
     {
         private readonly AutoShopContext _context;
         private readonly RabbitMQService _rabbitMQService;
-
         private readonly string _sharedVolumePath;
 
-        public ReportService(AutoShopContext context, RabbitMQService rabbitMQService, IConfiguration configuration)
+        public ReportService(AutoShopContext context,RabbitMQService rabbitMQService, IConfiguration configuration)
         {
             _context = context;
             _rabbitMQService = rabbitMQService;
@@ -34,111 +30,107 @@ namespace eAutoShop.Services.Services
         public async Task GenerateProductReport(ProductReportRequest request)
         {
             await ValidateProductReportRequest(request);
-
-            InvalidateReport("product_report.csv");
-
             await _rabbitMQService.SendReportGenerationRequest(request);
         }
 
-        public async Task<byte[]> GetProductReport()
+        public Task<byte[]> GetProductReport(int userId, Guid reportId)
         {
-            return await GetReportFile("product_report.csv");
+            return GetReportFile(userId, reportId, "product_report.csv");
         }
 
         public async Task GenerateTopSellingProductsReport(ProductReportRequest request)
         {
             await ValidateProductReportRequest(request);
-
-            InvalidateReport("top_selling_products_report.csv");
-
             await _rabbitMQService.SendTopSellingProductsReportRequest(request);
         }
 
-        public async Task<byte[]> GetTopSellingProductsReport()
+        public Task<byte[]> GetTopSellingProductsReport(int userId, Guid reportId)
         {
-            return await GetReportFile("top_selling_products_report.csv");
+            return GetReportFile(userId, reportId, "top_selling_products_report.csv");
         }
-
 
         public async Task GenerateSalesByCategoryReport(ReportRequest request)
         {
             ValidateDateRange(request);
-
-            InvalidateReport("sales_by_category_report.csv");
-
             await _rabbitMQService.SendSalesByCategoryReportRequest(request);
         }
 
-        public async Task<byte[]> GetSalesByCategoryReport()
+        public Task<byte[]> GetSalesByCategoryReport(int userId, Guid reportId)
         {
-            return await GetReportFile("sales_by_category_report.csv");
+            return GetReportFile(userId, reportId, "sales_by_category_report.csv");
         }
 
         public async Task GenerateMonthlyRevenueReport(ReportRequest request)
         {
             ValidateDateRange(request);
-
-            InvalidateReport("monthly_revenue_report.csv");
-
             await _rabbitMQService.SendMonthlyRevenueReportRequest(request);
         }
 
-        public async Task<byte[]> GetMonthlyRevenueReport()
+        public Task<byte[]> GetMonthlyRevenueReport(int userId, Guid reportId)
         {
-            return await GetReportFile("monthly_revenue_report.csv");
+            return GetReportFile(userId, reportId, "monthly_revenue_report.csv");
         }
 
         public async Task GenerateTopCustomersReport(ReportRequest request)
         {
             ValidateDateRange(request);
-
-            InvalidateReport("top_customers_report.csv");
-
             await _rabbitMQService.SendTopCustomersReportRequest(request);
         }
 
-        public async Task<byte[]> GetTopCustomersReport()
+        public Task<byte[]> GetTopCustomersReport(int userId, Guid reportId)
         {
-            return await GetReportFile("top_customers_report.csv");
+            return GetReportFile(userId, reportId, "top_customers_report.csv");
         }
 
-        private async Task<byte[]> GetReportFile(string fileName)
+        private async Task<byte[]> GetReportFile(int userId, Guid reportId, string fileName)
         {
-            var reportFilePath = Path.Combine(_sharedVolumePath, fileName);
-
-            if (!File.Exists(reportFilePath))
+            if (reportId == Guid.Empty)
             {
-                throw new UserException("Report is not available. Generate the report again.");
+                return Array.Empty<byte>();
             }
 
-            return await File.ReadAllBytesAsync(reportFilePath);
-        }
+            var filePath = ReportFilePath.Build(
+                _sharedVolumePath, userId, reportId, fileName);
 
-        private void InvalidateReport(string fileName)
-        {
-            var reportFilePath = Path.Combine(_sharedVolumePath, fileName);
-
-            if (File.Exists(reportFilePath))
+            try
             {
-                File.Delete(reportFilePath);
+                return await File.ReadAllBytesAsync(filePath);
+            }
+            catch (FileNotFoundException)
+            {
+                return Array.Empty<byte>();
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return Array.Empty<byte>();
             }
         }
+
         private static void ValidateDateRange(ReportRequest request)
         {
-            if (request.StartDate.HasValue && request.EndDate.HasValue &&
+            if (request.StartDate.HasValue &&
+                request.EndDate.HasValue &&
                 request.StartDate.Value > request.EndDate.Value)
+            {
                 throw new UserException("Start date cannot be after end date.");
+            }
         }
 
         private async Task ValidateProductReportRequest(ProductReportRequest request)
         {
             ValidateDateRange(request);
 
-            if (request.ProductId.HasValue && !await _context.Products.AnyAsync(x => x.Id == request.ProductId.Value))
+            if (request.ProductId is int productId &&
+                !await _context.Products.AnyAsync(x => x.Id == productId))
+            {
                 throw new UserException("Selected product doesn't exist.");
+            }
 
-            if (request.ProductCategoryId.HasValue && !await _context.ProductCategories.AnyAsync(x => x.Id == request.ProductCategoryId.Value))
+            if (request.ProductCategoryId is int categoryId &&
+                !await _context.ProductCategories.AnyAsync(x => x.Id == categoryId))
+            {
                 throw new UserException("Selected product category doesn't exist.");
+            }
         }
     }
 }

@@ -8,9 +8,9 @@ using System.Security.Claims;
 namespace eAutoShop.Api.Controllers
 {
     [ApiController]
-    public class OrderItemController : BaseCRUDController<OrderItemModel, OrderItemSearchObject, OrderItemInsertRequest, OrderItemUpdateRequest>
+    public class OrderItemController: BaseController<OrderItemModel, OrderItemSearchObject>
     {
-        public OrderItemController(IOrderItemService service, ILogger<BaseCRUDController<OrderItemModel, OrderItemSearchObject, OrderItemInsertRequest, OrderItemUpdateRequest>> logger) : base(logger, service)
+        public OrderItemController(IOrderItemService service,ILogger<BaseController<OrderItemModel, OrderItemSearchObject>> logger) : base(logger, service)
         {
         }
     }

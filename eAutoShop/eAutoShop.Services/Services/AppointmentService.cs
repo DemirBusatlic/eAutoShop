@@ -146,6 +146,17 @@ namespace eAutoShop.Services.Services
             return await state.Cancel(entity, reason, customerUsername);
         }
 
+        public async Task<AppointmentModel> CancelForManager(int id, string reason, string managerUsername)
+        {
+            ValidateUsername(managerUsername);
+
+            var entity = await GetAppointment(id);
+
+            var state = _baseAppointmentState.CreateState(entity.State);
+
+            return await state.Cancel(entity, reason, managerUsername);
+        }
+
         public async Task<AppointmentModel> StartForEmployee(int id, string employeeUsername)
         {
             var entity = await GetAppointment(id);
@@ -200,9 +211,10 @@ namespace eAutoShop.Services.Services
             if (role == UserRoles.Manager)
             {
                 actionsAllowedForRole = new HashSet<string>
-                {
-                    "Confirm",
-                    "Reject",
+                { 
+                    "Confirm", 
+                    "Reject", 
+                    "Cancel", 
                     "SoftDelete"
                 };
             }

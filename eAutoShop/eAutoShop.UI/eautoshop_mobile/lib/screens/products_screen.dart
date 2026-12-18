@@ -793,9 +793,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               }
                             });
                           },
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                          ),
                         ),
                         if (showCardError)
                           Padding(

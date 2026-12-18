@@ -189,6 +189,30 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
     }
   }
 
+  Future<void> _cancelAppointment(Appointment appointment) async {
+    if (!_isManager) return;
+
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ReasonDialog(cancel: true),
+    );
+    if (reason == null || !mounted) return;
+
+    try {
+      await context.read<AppointmentProvider>().cancelForManager(
+        id: appointment.id,
+        reason: reason,
+      );
+    } on CustomException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+      return;
+    }
+
+    if (!mounted) return;
+    _showMessage('Rezervacija je otkazana.');
+    await _loadAppointments();
+  }
+
   Future<void> _startAppointment(Appointment appointment) async {
     final confirmed = await _confirm(
       title: 'Pokretanje rezervacije',
@@ -448,6 +472,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                           onDetails: () => _showDetails(appointment),
                           onAssign: () => _assignAppointment(appointment),
                           onReject: () => _rejectAppointment(appointment),
+                          onCancel: () => _cancelAppointment(appointment),
                           onStart: () => _startAppointment(appointment),
                           onUpdateEstimated: () =>
                               _updateEstimatedCompletion(appointment),
@@ -552,6 +577,7 @@ class _AppointmentCard extends StatelessWidget {
     required this.onDetails,
     required this.onAssign,
     required this.onReject,
+    required this.onCancel,
     required this.onStart,
     required this.onUpdateEstimated,
     required this.onComplete,
@@ -563,6 +589,7 @@ class _AppointmentCard extends StatelessWidget {
   final VoidCallback onDetails;
   final VoidCallback onAssign;
   final VoidCallback onReject;
+  final VoidCallback onCancel;
   final VoidCallback onStart;
   final VoidCallback onUpdateEstimated;
   final VoidCallback onComplete;
@@ -664,6 +691,13 @@ class _AppointmentCard extends StatelessWidget {
                   icon: const Icon(Icons.block_outlined),
                 ),
               ],
+              if (isManager && (state == 'pending' || state == 'confirmed'))
+                IconButton(
+                  tooltip: 'Otkaži rezervaciju',
+                  onPressed: onCancel,
+                  color: const Color(0xFFB3261E),
+                  icon: const Icon(Icons.event_busy_outlined),
+                ),
               if (!isManager && state == 'confirmed')
                 IconButton(
                   tooltip: 'Pokreni rad',
@@ -897,7 +931,9 @@ class _AssignmentDialogState extends State<_AssignmentDialog> {
 }
 
 class _ReasonDialog extends StatefulWidget {
-  const _ReasonDialog();
+  const _ReasonDialog({this.cancel = false});
+
+  final bool cancel;
 
   @override
   State<_ReasonDialog> createState() => _ReasonDialogState();
@@ -916,7 +952,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Odbij rezervaciju'),
+      title: Text(widget.cancel ? 'Otkaži rezervaciju' : 'Odbij rezervaciju'),
       content: SizedBox(
         width: 440,
         child: Form(
@@ -926,14 +962,25 @@ class _ReasonDialogState extends State<_ReasonDialog> {
             autofocus: true,
             maxLines: 4,
             maxLength: 500,
-            decoration: const InputDecoration(
-              labelText: 'Razlog odbijanja',
+            decoration: InputDecoration(
+              labelText: widget.cancel
+                  ? 'Razlog otkazivanja'
+                  : 'Razlog odbijanja',
               alignLabelWithHint: true,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Unesite razlog odbijanja.'
-                : null,
+            validator: (value) {
+              final reason = value?.trim() ?? '';
+              if (reason.isEmpty) {
+                return widget.cancel
+                    ? 'Unesite razlog otkazivanja.'
+                    : 'Unesite razlog odbijanja.';
+              }
+              if (reason.length > 500) {
+                return 'Razlog može sadržavati najviše 500 znakova.';
+              }
+              return null;
+            },
           ),
         ),
       ),
@@ -948,7 +995,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
               Navigator.pop(context, _controller.text.trim());
             }
           },
-          child: const Text('Odbij'),
+          child: Text(widget.cancel ? 'Otkaži rezervaciju' : 'Odbij'),
         ),
       ],
     );

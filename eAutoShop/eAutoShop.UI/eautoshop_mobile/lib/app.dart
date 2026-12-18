@@ -13,6 +13,7 @@ class MyApp extends StatelessWidget {
     return Consumer<AuthProvider>(
       builder: (context, authProvider, child) {
         return MaterialApp(
+          key: ValueKey(authProvider.isLoggedIn),
           title: 'eAutoShop',
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
@@ -24,9 +25,38 @@ class MyApp extends StatelessWidget {
           ),
           home: authProvider.isLoggedIn
               ? const HomeScreen()
-              : const LoginScreen(),
+              : _LoginPage(expired: authProvider.sessionExpired),
         );
       },
     );
   }
+}
+
+class _LoginPage extends StatefulWidget {
+  const _LoginPage({required this.expired});
+
+  final bool expired;
+
+  @override
+  State<_LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<_LoginPage> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.expired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vaša sesija je istekla. Prijavite se ponovo.'),
+          ),
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const LoginScreen();
 }

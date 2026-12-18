@@ -1,4 +1,5 @@
-﻿using eAutoShop.Model.Exceptions;
+﻿using Microsoft.Data.SqlClient;
+using eAutoShop.Model.Exceptions;
 using eAutoShop.Model.Model;
 using eAutoShop.Model.Request;
 using eAutoShop.Services.Database;
@@ -75,6 +76,21 @@ namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
         public virtual Task<List<string>> AllowedActions()
         {
             return Task.FromResult(new List<string>());
+        }
+
+        protected async Task ValidateDuplicateAppointment(int customerId, DateTime reservationDate, int? excludedAppointmentId = null)
+        {
+            var exists = await _context.Appointments.AnyAsync(x => x.CustomerId == customerId && x.ReservationDate == reservationDate && (!excludedAppointmentId.HasValue || x.Id != excludedAppointmentId.Value) &&(x.State == AppointmentStates.Pending || x.State == AppointmentStates.Confirmed || x.State == AppointmentStates.Ongoing));
+
+            if (exists)
+            {
+                throw new UserException("You already have an appointment at the selected date and time.");
+            }
+        }
+
+        protected static bool IsDuplicateAppointmentException(DbUpdateException exception)
+        {
+            return exception.InnerException is SqlException sqlException&& sqlException.Number is 2601 or 2627&& sqlException.Message.Contains("IX_Appointments_CustomerId_ReservationDate_Active",StringComparison.OrdinalIgnoreCase);
         }
         protected async Task<bool> IsShopAtCapacity(DateTime reservationStart, TimeSpan duration, int? excludedAppointmentId = null)
         {

@@ -51,6 +51,7 @@ class _UserScreenState extends State<UserScreen> {
     try {
       await Future.wait([
         context.read<UserProvider>().getEmployees(),
+        context.read<UserProvider>().getCurrentUser(),
         context.read<CityProvider>().getCities(),
       ]);
     } on CustomException catch (error) {
@@ -415,6 +416,26 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
   bool _saving = false;
   bool _showPassword = false;
   bool _showPasswordConfirm = false;
+  bool _changePassword = false;
+
+  bool _canChangePassword(User? currentUser) {
+    return _isEditing &&
+        currentUser != null &&
+        currentUser.roleName?.trim().toLowerCase() == 'manager' &&
+        currentUser.id != widget.user!.id;
+  }
+
+  void _togglePasswordChange(bool? value) {
+    setState(() {
+      _changePassword = value ?? false;
+      _showPassword = false;
+      _showPasswordConfirm = false;
+      if (!_changePassword) {
+        _passwordController.clear();
+        _passwordConfirmController.clear();
+      }
+    });
+  }
 
   bool get _isEditing => widget.user != null;
 
@@ -495,7 +516,13 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
       final provider = context.read<UserProvider>();
 
       if (_isEditing) {
+        final changePassword =
+            _changePassword && _canChangePassword(provider.currentUser);
         final request = UserUpdate(
+          newPassword: changePassword ? _passwordController.text : null,
+          confirmNewPassword: changePassword
+              ? _passwordConfirmController.text
+              : null,
           username: _usernameController.text.trim(),
           name: _nameController.text.trim(),
           surname: _surnameController.text.trim(),
@@ -596,14 +623,18 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
   }
 
   String? _passwordValidator(String? value) {
-    if (_isEditing) return null;
+    if (_isEditing && !_changePassword) return null;
     if (value == null || value.isEmpty) return 'Unesite lozinku.';
-    if (value.length < 6) return 'Lozinka mora imati najmanje 6 znakova.';
+    final minimum = _isEditing ? 8 : 6;
+    if (value.trim().isEmpty) return 'Unesite lozinku.';
+    if (value.length < minimum) {
+      return 'Lozinka mora imati najmanje $minimum znakova.';
+    }
     return null;
   }
 
   String? _passwordConfirmValidator(String? value) {
-    if (_isEditing) return null;
+    if (_isEditing && !_changePassword) return null;
     return value == _passwordController.text
         ? null
         : 'Lozinke se ne podudaraju.';
@@ -640,6 +671,9 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
   @override
   Widget build(BuildContext context) {
     final cities = context.watch<CityProvider>().cities;
+    final canChangePassword = _canChangePassword(
+      context.watch<UserProvider>().currentUser,
+    );
 
     return AlertDialog(
       title: Text(_isEditing ? 'Uredi zaposlenika' : 'Dodaj zaposlenika'),
@@ -783,10 +817,25 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                               },
                       ),
                     ),
-                    if (!_isEditing) ...[
+                  ],
+                ),
+                if (canChangePassword)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Izmijeni lozinku'),
+                    value: _changePassword,
+                    onChanged: _saving ? null : _togglePasswordChange,
+                  ),
+                if (!_isEditing) const SizedBox(height: AppPadding.medium),
+                if (!_isEditing || (canChangePassword && _changePassword))
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 16,
+                    children: [
                       _field(
                         controller: _passwordController,
-                        label: 'Lozinka',
+                        label: _isEditing ? 'Nova lozinka' : 'Lozinka',
                         icon: Icons.lock_outline,
                         validator: _passwordValidator,
                         obscureText: !_showPassword,
@@ -802,7 +851,9 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                       ),
                       _field(
                         controller: _passwordConfirmController,
-                        label: 'Potvrda lozinke',
+                        label: _isEditing
+                            ? 'Potvrda nove lozinke'
+                            : 'Potvrda lozinke',
                         icon: Icons.lock_outline,
                         validator: _passwordConfirmValidator,
                         obscureText: !_showPasswordConfirm,
@@ -818,8 +869,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                         ),
                       ),
                     ],
-                  ],
-                ),
+                  ),
               ],
             ),
           ),

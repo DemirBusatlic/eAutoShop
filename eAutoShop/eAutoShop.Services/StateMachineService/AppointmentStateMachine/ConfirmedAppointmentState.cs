@@ -1,18 +1,17 @@
-﻿using eAutoShop.Model.Model;
+﻿using eAutoShop.Model.Exceptions;
+using eAutoShop.Model.Model;
 using eAutoShop.Services.Database;
 using eAutoShop.Services.Helpers;
 using MapsterMapper;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
 {
     public class ConfirmedAppointmentState : BaseAppointmentState
     {
-        public ConfirmedAppointmentState(AutoShopContext context, IMapper mapper, IServiceProvider serviceProvider) : base(context, mapper, serviceProvider)
+        public ConfirmedAppointmentState(AutoShopContext context, IMapper mapper, IServiceProvider serviceProvider): base(context, mapper, serviceProvider)
         {
         }
 
@@ -29,11 +28,34 @@ namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
             return _mapper.Map<AppointmentModel>(entity);
         }
 
+        public override async Task<AppointmentModel> Cancel(Appointment entity, string reason, string actorUsername)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new UserException("Cancellation reason is required.");
+
+            reason = reason.Trim();
+
+            if (reason.Length > 500)
+                throw new UserException("Cancellation reason can contain at most 500 characters.");
+
+            var now = DateTime.UtcNow;
+
+            entity.CancellationReason = reason;
+            entity.CancelledBy = actorUsername;
+            entity.CancelledAt = now;
+            entity.State = AppointmentStates.Cancelled;
+
+            await _context.SaveChangesAsync();
+
+            return _mapper.Map<AppointmentModel>(entity);
+        }
+
         public override async Task<List<string>> AllowedActions()
         {
             var list = await base.AllowedActions();
 
             list.Add("Start");
+            list.Add("Cancel");
 
             return list;
         }

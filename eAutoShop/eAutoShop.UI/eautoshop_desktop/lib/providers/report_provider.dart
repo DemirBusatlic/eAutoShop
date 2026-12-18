@@ -29,79 +29,80 @@ class ReportProvider with ChangeNotifier {
     };
   }
 
-  Future<void> generateProductReport(ProductReportRequest request) async {
-    await _generate('GenerateProductReport', request.toJson());
+  Future<String> generateProductReport(ProductReportRequest request) {
+    return _generate('GenerateProductReport', request.toJson());
   }
 
-  Future<List<ProductReportItem>> getProductReport() async {
-    final csv = await _getCsv('GetProductReport');
-
+  Future<List<ProductReportItem>> getProductReport(String reportId) async {
+    final csv = await _getCsv('GetProductReport', reportId);
     return _parseProductReport(csv);
   }
 
-  Future<Uint8List> downloadProductReport() {
-    return _getReportBytes('GetProductReport');
+  Future<Uint8List> downloadProductReport(String reportId) {
+    return _getReportBytes('GetProductReport', reportId);
   }
 
-  Future<void> generateTopSellingProductsReport(
+  Future<String> generateTopSellingProductsReport(
     ProductReportRequest request,
-  ) async {
-    await _generate('GenerateTopSellingProductsReport', request.toJson());
+  ) {
+    return _generate('GenerateTopSellingProductsReport', request.toJson());
   }
 
-  Future<List<TopSellingProductItem>> getTopSellingProductsReport() async {
-    final csv = await _getCsv('GetTopSellingProductsReport');
-
+  Future<List<TopSellingProductItem>> getTopSellingProductsReport(
+    String reportId,
+  ) async {
+    final csv = await _getCsv('GetTopSellingProductsReport', reportId);
     return _parseTopSellingProductsReport(csv);
   }
 
-  Future<Uint8List> downloadTopSellingProductsReport() {
-    return _getReportBytes('GetTopSellingProductsReport');
+  Future<Uint8List> downloadTopSellingProductsReport(String reportId) {
+    return _getReportBytes('GetTopSellingProductsReport', reportId);
   }
 
-  Future<void> generateSalesByCategoryReport(ReportRequest request) async {
-    await _generate('GenerateSalesByCategoryReport', request.toJson());
+  Future<String> generateSalesByCategoryReport(ReportRequest request) {
+    return _generate('GenerateSalesByCategoryReport', request.toJson());
   }
 
-  Future<List<SalesByCategoryItem>> getSalesByCategoryReport() async {
-    final csv = await _getCsv('GetSalesByCategoryReport');
-
+  Future<List<SalesByCategoryItem>> getSalesByCategoryReport(
+    String reportId,
+  ) async {
+    final csv = await _getCsv('GetSalesByCategoryReport', reportId);
     return _parseSalesByCategoryReport(csv);
   }
 
-  Future<Uint8List> downloadSalesByCategoryReport() {
-    return _getReportBytes('GetSalesByCategoryReport');
+  Future<Uint8List> downloadSalesByCategoryReport(String reportId) {
+    return _getReportBytes('GetSalesByCategoryReport', reportId);
   }
 
-  Future<void> generateMonthlyRevenueReport(ReportRequest request) async {
-    await _generate('GenerateMonthlyRevenueReport', request.toJson());
+  Future<String> generateMonthlyRevenueReport(ReportRequest request) {
+    return _generate('GenerateMonthlyRevenueReport', request.toJson());
   }
 
-  Future<List<MonthlyRevenueItem>> getMonthlyRevenueReport() async {
-    final csv = await _getCsv('GetMonthlyRevenueReport');
-
+  Future<List<MonthlyRevenueItem>> getMonthlyRevenueReport(
+    String reportId,
+  ) async {
+    final csv = await _getCsv('GetMonthlyRevenueReport', reportId);
     return _parseMonthlyRevenueReport(csv);
   }
 
-  Future<Uint8List> downloadMonthlyRevenueReport() {
-    return _getReportBytes('GetMonthlyRevenueReport');
+  Future<Uint8List> downloadMonthlyRevenueReport(String reportId) {
+    return _getReportBytes('GetMonthlyRevenueReport', reportId);
   }
 
-  Future<void> generateTopCustomersReport(ReportRequest request) async {
-    await _generate('GenerateTopCustomersReport', request.toJson());
+  Future<String> generateTopCustomersReport(ReportRequest request) {
+    return _generate('GenerateTopCustomersReport', request.toJson());
   }
 
-  Future<List<TopCustomerItem>> getTopCustomersReport() async {
-    final csv = await _getCsv('GetTopCustomersReport');
-
+  Future<List<TopCustomerItem>> getTopCustomersReport(String reportId) async {
+    final csv = await _getCsv('GetTopCustomersReport', reportId);
     return _parseTopCustomersReport(csv);
   }
 
-  Future<Uint8List> downloadTopCustomersReport() {
-    return _getReportBytes('GetTopCustomersReport');
+  Future<Uint8List> downloadTopCustomersReport(String reportId) {
+    return _getReportBytes('GetTopCustomersReport', reportId);
   }
 
-  Future<void> _generate(String endpoint, Map<String, dynamic> body) async {
+  Future<String> _generate(String endpoint, Map<String, dynamic> body) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/$endpoint'),
       headers: await _headers(),
@@ -113,17 +114,28 @@ class ReportProvider with ChangeNotifier {
         _getErrorMessage(response, 'Greška prilikom generisanja izvještaja.'),
       );
     }
+
+    final decoded = jsonDecode(response.body);
+    final reportId = decoded is Map<String, dynamic>
+        ? decoded['reportId']
+        : null;
+
+    if (reportId is! String || reportId.trim().isEmpty) {
+      throw Exception('Server nije vratio ID izvještaja.');
+    }
+
+    return reportId.trim();
   }
 
-  Future<Uint8List> _getReportBytes(String endpoint) async {
+  Future<Uint8List> _getReportBytes(String endpoint, String reportId) async {
     final headers = await _headers();
-
     headers['Accept'] = 'text/csv';
 
-    final response = await http.get(
-      Uri.parse('$_baseUrl/$endpoint'),
-      headers: headers,
-    );
+    final uri = Uri.parse(
+      '$_baseUrl/$endpoint',
+    ).replace(queryParameters: {'reportId': reportId});
+
+    final response = await http.get(uri, headers: headers);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(_getErrorMessage(response, 'Izvještaj nije pronađen.'));
@@ -132,9 +144,8 @@ class ReportProvider with ChangeNotifier {
     return response.bodyBytes;
   }
 
-  Future<String> _getCsv(String endpoint) async {
-    final bytes = await _getReportBytes(endpoint);
-
+  Future<String> _getCsv(String endpoint, String reportId) async {
+    final bytes = await _getReportBytes(endpoint, reportId);
     return utf8.decode(bytes);
   }
 

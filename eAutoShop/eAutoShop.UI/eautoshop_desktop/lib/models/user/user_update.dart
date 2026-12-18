@@ -15,6 +15,8 @@ class UserUpdate {
   final int? cityId;
   final int? roleId;
   final String? image;
+  final String? newPassword;
+  final String? confirmNewPassword;
 
   const UserUpdate({
     this.username,
@@ -28,6 +30,8 @@ class UserUpdate {
     this.cityId,
     this.roleId,
     this.image,
+    this.newPassword,
+    this.confirmNewPassword,
   });
 
   factory UserUpdate.fromJson(Map<String, dynamic> json) =>

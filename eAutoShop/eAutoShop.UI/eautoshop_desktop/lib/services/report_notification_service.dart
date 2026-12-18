@@ -9,7 +9,8 @@ class ReportNotificationService {
   String get _baseUrl =>
       'http://${ApiHost.address}:${ApiHost.port}/reportNotificationHub';
 
-  Function(String notificationType, String message)? onNotificationReceived;
+  void Function(String notificationType, String message, String reportId)?
+  onNotificationReceived;
 
   bool get isInitialized => _initialized;
 
@@ -34,19 +35,23 @@ class ReportNotificationService {
   }
 
   void _onReportNotification(List<Object?>? arguments) {
-    if (arguments == null || arguments.length < 2) {
+    if (arguments == null || arguments.length < 3) {
       return;
     }
 
-    final notificationType = arguments[0]?.toString() ?? '';
+    final notificationType = arguments[0];
+    final message = arguments[1];
+    final reportId = arguments[2];
 
-    final message = arguments[1]?.toString() ?? '';
-
-    if (notificationType.isEmpty) {
+    if (notificationType is! String ||
+        notificationType.isEmpty ||
+        message is! String ||
+        reportId is! String ||
+        reportId.isEmpty) {
       return;
     }
 
-    onNotificationReceived?.call(notificationType, message);
+    onNotificationReceived?.call(notificationType, message, reportId);
   }
 
   Future<void> stopConnection() async {

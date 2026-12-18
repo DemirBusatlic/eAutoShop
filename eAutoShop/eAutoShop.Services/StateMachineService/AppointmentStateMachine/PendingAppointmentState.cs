@@ -30,11 +30,9 @@ namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
                     throw new UserException("Reservation date must be in the future.");
                 }
 
-                var shopIsAtCapacity = await IsShopAtCapacity(
-                    newReservationDate,
-                    entity.TotalDuration.ToTimeSpan(),
-                    entity.Id
-                );
+                await ValidateDuplicateAppointment(entity.CustomerId, newReservationDate, entity.Id);
+
+                var shopIsAtCapacity = await IsShopAtCapacity(newReservationDate, entity.TotalDuration.ToTimeSpan(), entity.Id);
 
                 if (shopIsAtCapacity)
                 {
@@ -59,7 +57,14 @@ namespace eAutoShop.Services.StateMachineService.AppointmentStateMachine
                 throw new UserException("Completion date cannot be set while appointment is pending.");
             }
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException exception) when (IsDuplicateAppointmentException(exception))
+            {
+                throw new UserException("You already have an appointment at the selected date and time.");
+            }
 
             return _mapper.Map<AppointmentModel>(entity);
         }

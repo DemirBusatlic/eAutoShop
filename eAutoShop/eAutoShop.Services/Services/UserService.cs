@@ -1,4 +1,6 @@
-﻿using eAutoShop.Model.Exceptions;
+﻿using Microsoft.AspNetCore.Http;
+using System.Security.Claims;
+using eAutoShop.Model.Exceptions;
 using eAutoShop.Model.Model;
 using eAutoShop.Model.Request;
 using eAutoShop.Model.SearchObjects;
@@ -22,11 +24,12 @@ namespace eAutoShop.Services.Services
     {
         private readonly ILogger<UserService> _logger;
         private readonly RabbitMQService _rabbitMQService;
-
-        public UserService(AutoShopContext context, IMapper mapper, ILogger<UserService> logger, RabbitMQService rabbitMQService): base(context, mapper)
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        public UserService(AutoShopContext context, IMapper mapper, ILogger<UserService> logger, RabbitMQService rabbitMQService, IHttpContextAccessor httpContextAccessor) : base(context, mapper)
         {
             _logger = logger;
             _rabbitMQService = rabbitMQService;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public override IQueryable<User> AddInclude(IQueryable<User> query, UserSearchObject? search = null)
@@ -434,9 +437,7 @@ namespace eAutoShop.Services.Services
 
             if (request.RoleId.HasValue)
             {
-                var roleExists = await _context.Roles.AnyAsync(
-                    x => x.Id == request.RoleId.Value
-                );
+                var roleExists = await _context.Roles.AnyAsync(x => x.Id == request.RoleId.Value);
 
                 if (!roleExists)
                 {
@@ -462,7 +463,57 @@ namespace eAutoShop.Services.Services
                 }
             }
 
-            if (claimsChanged)
+            var passwordChanged = false;
+
+            if (request.NewPassword != null || request.ConfirmNewPassword != null)
+            {
+                var currentUser = _httpContextAccessor.HttpContext?.User;
+                var userIdClaim = currentUser?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+                if (currentUser == null || !currentUser.IsInRole(UserRoles.Manager) ||!int.TryParse(userIdClaim, out var currentUserId) || currentUserId <= 0)
+                {
+                    throw new UserException("Unauthorized.");
+                }
+
+                if (currentUserId == entity.Id)
+                {
+                    throw new UserException("Use the change password option to update your own password.");
+                }
+
+                if (string.IsNullOrWhiteSpace(request.NewPassword))
+                {
+                    throw new UserException("New password is required.");
+                }
+
+                if (request.NewPassword.Length < 8)
+                {
+                    throw new UserException("Password must contain at least 8 characters.");
+                }
+
+                if (request.NewPassword != request.ConfirmNewPassword)
+                {
+                    throw new UserException("Passwords must match.");
+                }
+
+                if (BCrypt.Net.BCrypt.Verify(request.NewPassword, entity.PasswordHash))
+                {
+                    throw new UserException("New password must be different from the current password.");
+                }
+
+                entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+                passwordChanged = true;
+
+                var activeResetTokens = await _context.PasswordResetTokens.Where(x => x.UserId == entity.Id &&x.UsedAt == null && x.RevokedAt == null).ToListAsync();
+
+                var revokedAt = DateTime.UtcNow;
+
+                foreach (var token in activeResetTokens)
+                {
+                    token.RevokedAt = revokedAt;
+                }
+            }
+
+            if (claimsChanged || passwordChanged)
             {
                 var now = DateTime.UtcNow;
 
@@ -481,6 +532,12 @@ namespace eAutoShop.Services.Services
 
         public async Task<UserModel> UpdateByToken(UserUpdateRequest request)
         {
+
+            if (request.NewPassword != null || request.ConfirmNewPassword != null)
+            {
+                throw new UserException("Use the change password option to update your password.");
+            }
+
             var entity = await _context.Users
                 .Include(x => x.City)
                 .Include(x => x.Role)

@@ -95,6 +95,10 @@ class _ReportScreenState extends State<ReportScreen> {
   bool _isPdfDownloading = false;
   bool _isPdfPrinting = false;
   String? _expectedNotificationType;
+  String? _expectedReportId;
+  final _earlyReportNotifications = <String, String>{};
+  final _loadedReportIds = <ReportType, String>{};
+  bool _isLoadingGeneratedReport = false;
   List<ProductReportItem> _productReport = [];
   List<TopSellingProductItem> _topSellingProducts = [];
   List<SalesByCategoryItem> _salesByCategory = [];
@@ -293,11 +297,15 @@ class _ReportScreenState extends State<ReportScreen> {
       _clearCurrentReportData();
       _isGenerating = true;
       _expectedNotificationType = _selectedReport.notificationType;
+      _expectedReportId = null;
+      _earlyReportNotifications.clear();
+      _loadedReportIds.remove(_selectedReport);
     });
     try {
+      late final String reportId;
       switch (_selectedReport) {
         case ReportType.products:
-          await reportProvider.generateProductReport(
+          reportId = await reportProvider.generateProductReport(
             ProductReportRequest(
               startDate: _startDate,
               endDate: _endDate,
@@ -307,7 +315,7 @@ class _ReportScreenState extends State<ReportScreen> {
           );
           break;
         case ReportType.topSellingProducts:
-          await reportProvider.generateTopSellingProductsReport(
+          reportId = await reportProvider.generateTopSellingProductsReport(
             ProductReportRequest(
               startDate: _startDate,
               endDate: _endDate,
@@ -317,20 +325,31 @@ class _ReportScreenState extends State<ReportScreen> {
           );
           break;
         case ReportType.salesByCategory:
-          await reportProvider.generateSalesByCategoryReport(
+          reportId = await reportProvider.generateSalesByCategoryReport(
             ReportRequest(startDate: _startDate, endDate: _endDate),
           );
           break;
         case ReportType.monthlyRevenue:
-          await reportProvider.generateMonthlyRevenueReport(
+          reportId = await reportProvider.generateMonthlyRevenueReport(
             ReportRequest(startDate: _startDate, endDate: _endDate),
           );
           break;
         case ReportType.topCustomers:
-          await reportProvider.generateTopCustomersReport(
+          reportId = await reportProvider.generateTopCustomersReport(
             ReportRequest(startDate: _startDate, endDate: _endDate),
           );
           break;
+      }
+      if (!mounted) return;
+      _expectedReportId = reportId;
+      final earlyMessage = _earlyReportNotifications[reportId];
+      _earlyReportNotifications.clear();
+      if (earlyMessage != null) {
+        _onReportNotification(
+          _selectedReport.notificationType,
+          earlyMessage,
+          reportId,
+        );
       }
     } catch (error) {
       if (!mounted) {
@@ -339,35 +358,56 @@ class _ReportScreenState extends State<ReportScreen> {
       setState(() {
         _isGenerating = false;
         _expectedNotificationType = null;
+        _expectedReportId = null;
+        _isLoadingGeneratedReport = false;
+        _earlyReportNotifications.clear();
       });
       _showMessage(_cleanError(error), isError: true);
     }
   }
 
-  void _onReportNotification(String notificationType, String message) {
+  void _onReportNotification(
+    String notificationType,
+    String message,
+    String reportId,
+  ) {
     if (!mounted ||
         !_isGenerating ||
+        _isLoadingGeneratedReport ||
         notificationType != _expectedNotificationType) {
       return;
     }
+    if (_expectedReportId == null) {
+      _earlyReportNotifications[reportId] = message;
+      return;
+    }
+    if (_expectedReportId != reportId) return;
+
     final normalizedMessage = message.toLowerCase();
     if (!normalizedMessage.contains('uspješno')) {
       setState(() {
         _isGenerating = false;
         _expectedNotificationType = null;
+        _expectedReportId = null;
+        _isLoadingGeneratedReport = false;
+        _earlyReportNotifications.clear();
       });
       _showMessage(message, isError: true);
       return;
     }
-    _loadGeneratedReport(message);
+    _isLoadingGeneratedReport = true;
+    _loadGeneratedReport(message, reportId);
   }
 
-  Future<void> _loadGeneratedReport(String notificationMessage) async {
+  Future<void> _loadGeneratedReport(
+    String notificationMessage,
+    String reportId,
+  ) async {
     final provider = context.read<ReportProvider>();
     try {
       switch (_selectedReport) {
         case ReportType.products:
-          final data = await provider.getProductReport();
+          final data = await provider.getProductReport(reportId);
           if (!mounted) {
             return;
           }
@@ -376,7 +416,7 @@ class _ReportScreenState extends State<ReportScreen> {
           });
           break;
         case ReportType.topSellingProducts:
-          final data = await provider.getTopSellingProductsReport();
+          final data = await provider.getTopSellingProductsReport(reportId);
           if (!mounted) {
             return;
           }
@@ -385,7 +425,7 @@ class _ReportScreenState extends State<ReportScreen> {
           });
           break;
         case ReportType.salesByCategory:
-          final data = await provider.getSalesByCategoryReport();
+          final data = await provider.getSalesByCategoryReport(reportId);
           if (!mounted) {
             return;
           }
@@ -394,7 +434,7 @@ class _ReportScreenState extends State<ReportScreen> {
           });
           break;
         case ReportType.monthlyRevenue:
-          final data = await provider.getMonthlyRevenueReport();
+          final data = await provider.getMonthlyRevenueReport(reportId);
           if (!mounted) {
             return;
           }
@@ -403,7 +443,7 @@ class _ReportScreenState extends State<ReportScreen> {
           });
           break;
         case ReportType.topCustomers:
-          final data = await provider.getTopCustomersReport();
+          final data = await provider.getTopCustomersReport(reportId);
           if (!mounted) {
             return;
           }
@@ -418,6 +458,10 @@ class _ReportScreenState extends State<ReportScreen> {
       setState(() {
         _isGenerating = false;
         _expectedNotificationType = null;
+        _expectedReportId = null;
+        _isLoadingGeneratedReport = false;
+        _earlyReportNotifications.clear();
+        _loadedReportIds[_selectedReport] = reportId;
       });
       _showMessage(notificationMessage);
     } catch (error) {
@@ -427,13 +471,17 @@ class _ReportScreenState extends State<ReportScreen> {
       setState(() {
         _isGenerating = false;
         _expectedNotificationType = null;
+        _expectedReportId = null;
+        _isLoadingGeneratedReport = false;
+        _earlyReportNotifications.clear();
       });
       _showMessage(_cleanError(error), isError: true);
     }
   }
 
   Future<void> _downloadReport() async {
-    if (!_hasData || _isDownloading) {
+    final reportId = _loadedReportIds[_selectedReport];
+    if (!_hasData || _isDownloading || reportId == null) {
       return;
     }
     setState(() {
@@ -445,23 +493,23 @@ class _ReportScreenState extends State<ReportScreen> {
       late final String fileName;
       switch (_selectedReport) {
         case ReportType.products:
-          bytes = await provider.downloadProductReport();
+          bytes = await provider.downloadProductReport(reportId);
           fileName = 'product_report.csv';
           break;
         case ReportType.topSellingProducts:
-          bytes = await provider.downloadTopSellingProductsReport();
+          bytes = await provider.downloadTopSellingProductsReport(reportId);
           fileName = 'top_selling_products_report.csv';
           break;
         case ReportType.salesByCategory:
-          bytes = await provider.downloadSalesByCategoryReport();
+          bytes = await provider.downloadSalesByCategoryReport(reportId);
           fileName = 'sales_by_category_report.csv';
           break;
         case ReportType.monthlyRevenue:
-          bytes = await provider.downloadMonthlyRevenueReport();
+          bytes = await provider.downloadMonthlyRevenueReport(reportId);
           fileName = 'monthly_revenue_report.csv';
           break;
         case ReportType.topCustomers:
-          bytes = await provider.downloadTopCustomersReport();
+          bytes = await provider.downloadTopCustomersReport(reportId);
           fileName = 'top_customers_report.csv';
           break;
       }

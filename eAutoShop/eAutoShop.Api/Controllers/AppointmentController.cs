@@ -102,6 +102,24 @@ namespace eAutoShop.Api.Controllers
             return await AppointmentService.CancelForCustomer(id, reason, GetRequiredUsername());
         }
 
+        [Authorize(Roles = UserRoles.Manager)]
+        [HttpPut("CancelForManager/{id}")]
+        public async Task<AppointmentModel> CancelForManager(int id, [FromBody] AppointmentCancelRequest request)
+        {
+            var appointment = await AppointmentService.CancelForManager(id, request.Reason, GetRequiredUsername());
+
+            try
+            {
+                await _notificationService.SendUserNotification(appointment.CustomerId, $"Vaša rezervacija je otkazana. Razlog: {request.Reason.Trim()}","reservationstatuschanged");
+            }
+            catch (Exception exception)
+            {
+                _appointmentLogger.LogError(exception, "Slanje notifikacije o otkazivanju rezervacije {AppointmentId} korisniku {CustomerId} nije uspjelo.",appointment.Id, appointment.CustomerId);
+            }
+
+            return appointment;
+        }
+
         [Authorize(Roles = UserRoles.Technician)]
         [HttpPut("Start/{id}")]
         public async Task<AppointmentModel> Start(int id)

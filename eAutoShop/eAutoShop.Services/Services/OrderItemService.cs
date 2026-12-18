@@ -51,5 +51,10 @@ namespace eAutoShop.Services.Services
 
             return base.AddFilter(query, search);
         }
+
+        public override IQueryable<OrderItem> AddFilterById(IQueryable<OrderItem> query, int id)
+        {
+            return base.AddFilterById(AddFilter(query), id);
+        }
     }
 }

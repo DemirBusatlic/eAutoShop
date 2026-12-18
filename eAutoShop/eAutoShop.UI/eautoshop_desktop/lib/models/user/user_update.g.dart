@@ -18,6 +18,8 @@ UserUpdate _$UserUpdateFromJson(Map<String, dynamic> json) => UserUpdate(
   cityId: (json['cityId'] as num?)?.toInt(),
   roleId: (json['roleId'] as num?)?.toInt(),
   image: json['image'] as String?,
+  newPassword: json['newPassword'] as String?,
+  confirmNewPassword: json['confirmNewPassword'] as String?,
 );
 
 Map<String, dynamic> _$UserUpdateToJson(UserUpdate instance) =>
@@ -33,4 +35,6 @@ Map<String, dynamic> _$UserUpdateToJson(UserUpdate instance) =>
       'cityId': ?instance.cityId,
       'roleId': ?instance.roleId,
       'image': ?instance.image,
+      'newPassword': ?instance.newPassword,
+      'confirmNewPassword': ?instance.confirmNewPassword,
     };

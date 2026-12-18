@@ -10,18 +10,18 @@ namespace eAutoShop.Services.Interfaces
     public interface IReportService
     {
         Task GenerateProductReport(ProductReportRequest request);
-        Task<byte[]> GetProductReport();
+        Task<byte[]> GetProductReport(int userId, Guid reportId);
 
         Task GenerateTopSellingProductsReport(ProductReportRequest request);
-        Task<byte[]> GetTopSellingProductsReport();
+        Task<byte[]> GetTopSellingProductsReport(int userId, Guid reportId);
 
         Task GenerateSalesByCategoryReport(ReportRequest request);
-        Task<byte[]> GetSalesByCategoryReport();
+        Task<byte[]> GetSalesByCategoryReport(int userId, Guid reportId);
 
         Task GenerateMonthlyRevenueReport(ReportRequest request);
-        Task<byte[]> GetMonthlyRevenueReport();
+        Task<byte[]> GetMonthlyRevenueReport(int userId, Guid reportId);
 
         Task GenerateTopCustomersReport(ReportRequest request);
-        Task<byte[]> GetTopCustomersReport();
+        Task<byte[]> GetTopCustomersReport(int userId, Guid reportId);
     }
 }

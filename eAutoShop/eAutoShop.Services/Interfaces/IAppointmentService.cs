@@ -18,6 +18,8 @@ namespace eAutoShop.Services.Interfaces
 
         Task<AppointmentModel> CancelForCustomer(int id, string reason, string customerUsername);
 
+        Task<AppointmentModel> CancelForManager(int id, string reason, string managerUsername);
+
         Task<AppointmentModel> StartForEmployee(int id, string employeeUsername);
 
         Task<AppointmentModel> UpdateEstimatedDateForEmployee(int id, DateTime newEstimatedCompletion, string employeeUsername);

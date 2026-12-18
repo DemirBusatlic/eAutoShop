@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +10,30 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
   AuthProvider(this._signalRService) : super('Auth');
 
   final SignalRNotificationsService _signalRService;
+
+  String? _activeToken;
+  Future<void>? _clearing;
+  bool _sessionExpired = false;
+
+  bool get sessionExpired => _sessionExpired;
+
+  bool handleUnauthorized(String authorization) {
+    if (!_isLoggedIn ||
+        _activeToken == null ||
+        authorization != 'Bearer $_activeToken') {
+      return false;
+    }
+
+    if (_clearing == null) {
+      _sessionExpired = true;
+      unawaited(
+        clearSession().catchError((Object error) {
+          debugPrint('Greška pri brisanju lokalne sesije.');
+        }),
+      );
+    }
+    return true;
+  }
 
   bool _isLoggedIn = false;
   bool _isInitialized = false;
@@ -46,6 +71,7 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
         return;
       }
 
+      _activeToken = token;
       _isLoggedIn = true;
 
       try {
@@ -65,6 +91,7 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
   }
 
   Future<void> login(String username, String password) async {
+    await _clearing;
     String? token;
 
     try {
@@ -75,6 +102,10 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
             body: jsonEncode({'username': username, 'password': password}),
           )
           .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 401) {
+        throw CustomException('Pogrešno korisničko ime ili lozinka.');
+      }
 
       if (response.statusCode != 200) {
         handleHttpError(response);
@@ -106,6 +137,8 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
         rethrow;
       }
 
+      _activeToken = token;
+      _sessionExpired = false;
       _setLoggedIn(true);
 
       try {
@@ -250,9 +283,17 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
     return responseBody;
   }
 
-  Future<void> _clearLocalSession() async {
+  Future<void> _clearLocalSession() {
+    return _clearing ??= _finishLogout().whenComplete(() {
+      _clearing = null;
+    });
+  }
+
+  Future<void> _finishLogout() async {
     try {
-      await _signalRService.stopConnection();
+      await _signalRService.stopConnection().timeout(
+        const Duration(seconds: 3),
+      );
     } catch (error) {
       debugPrint('SignalR konekcija nije pravilno zaustavljena: $error');
     }
@@ -260,6 +301,7 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
     try {
       await storage.delete(key: 'jwt_token');
     } finally {
+      _activeToken = null;
       _setLoggedIn(false);
     }
   }

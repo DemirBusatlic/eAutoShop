@@ -69,6 +69,10 @@ public partial class AutoShopContext : DbContext
             entity.Property(e => e.StartedBy).HasMaxLength(100);
             entity.Property(e => e.CompletedBy).HasMaxLength(100);
 
+            entity.HasIndex(e => new { e.CustomerId, e.ReservationDate },"IX_Appointments_CustomerId_ReservationDate_Active")
+            .IsUnique()
+            .HasFilter("([State] IN (N'pending', N'confirmed', N'ongoing'))");
+
             entity.HasOne(d => d.CarModel).WithMany(p => p.Appointments)
                 .HasForeignKey(d => d.CarModelId)
                 .OnDelete(DeleteBehavior.ClientSetNull)

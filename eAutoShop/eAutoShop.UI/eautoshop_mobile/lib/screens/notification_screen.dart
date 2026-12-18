@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-
-import '../models/app_notification.dart';
-import '../providers/notification_provider.dart';
+import 'package:eautoshop_mobile/models/app_notification.dart';
+import 'package:eautoshop_mobile/providers/notification_provider.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -13,17 +12,41 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  bool _loadMoreFailed = false;
+
   @override
   void initState() {
     super.initState();
 
+    _scrollController.addListener(_onScroll);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadNotifications();
+      if (mounted) {
+        _loadNotifications();
+      }
     });
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _loadMoreFailed) {
+      return;
+    }
+
+    if (_scrollController.position.extentAfter < 200) {
+      _loadMoreNotifications();
+    }
   }
 
   Future<void> _loadNotifications() async {
     final provider = context.read<NotificationProvider>();
+
+    if (_loadMoreFailed) {
+      setState(() {
+        _loadMoreFailed = false;
+      });
+    }
 
     try {
       await provider.fetchNotifications();
@@ -34,6 +57,40 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Učitavanje notifikacija nije uspjelo: $error')),
+      );
+    }
+  }
+
+  Future<void> _loadMoreNotifications() async {
+    final provider = context.read<NotificationProvider>();
+
+    if (provider.isLoading || provider.isLoadingMore || !provider.hasMore) {
+      return;
+    }
+
+    if (_loadMoreFailed) {
+      setState(() {
+        _loadMoreFailed = false;
+      });
+    }
+
+    try {
+      await provider.loadMoreNotifications();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _loadMoreFailed = true;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Učitavanje dodatnih notifikacija nije uspjelo: $error',
+          ),
+        ),
       );
     }
   }
@@ -93,6 +150,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 
   @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat('dd.MM.yyyy. HH:mm');
 
@@ -127,11 +192,33 @@ class _NotificationScreenState extends State<NotificationScreen> {
           return RefreshIndicator(
             onRefresh: _loadNotifications,
             child: ListView.separated(
+              controller: _scrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
-              itemCount: provider.notifications.length,
+              itemCount:
+                  provider.notifications.length + (provider.hasMore ? 1 : 0),
               separatorBuilder: (context, index) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
+                if (index == provider.notifications.length) {
+                  if (provider.isLoadingMore || provider.isLoading) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+
+                  return Center(
+                    child: TextButton(
+                      onPressed: _loadMoreNotifications,
+                      child: Text(
+                        _loadMoreFailed
+                            ? 'Pokušaj ponovo'
+                            : 'Učitaj još notifikacija',
+                      ),
+                    ),
+                  );
+                }
+
                 final notification = provider.notifications[index];
 
                 return Card(

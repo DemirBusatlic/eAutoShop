@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:provider/provider.dart';
 import 'package:eautoshop_mobile/app.dart';
+import 'package:eautoshop_mobile/providers/base_provider.dart';
 import 'package:eautoshop_mobile/services/notification_service.dart';
 import 'package:eautoshop_mobile/services/signalr_notifications_service.dart';
 import 'package:eautoshop_mobile/providers/auth_provider.dart';
@@ -63,6 +64,7 @@ Future<void> main() async {
 
   final authProvider = AuthProvider(signalRNotificationsService);
 
+  BaseProvider.onUnauthorized = authProvider.handleUnauthorized;
   await authProvider.initializeSession();
 
   runApp(

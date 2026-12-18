@@ -9,7 +9,9 @@ namespace eAutoShop.Services.Interfaces
 {
     public interface INotificationService
     {
-        Task<List<NotificationModel>> GetByUser(int userId);
+        Task<PageResult<NotificationModel>> GetByUser(int userId, int page = 1, int pageSize = 20);
+
+        Task<int> GetUnreadCount(int userId);
 
         Task<NotificationModel> MarkAsRead(int id, int userId);
     }

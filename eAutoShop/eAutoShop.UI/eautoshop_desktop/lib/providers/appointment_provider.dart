@@ -72,6 +72,28 @@ class AppointmentProvider
     );
   }
 
+  Future<Appointment> cancelForManager({
+    required int id,
+    required String reason,
+  }) async {
+    final trimmedReason = reason.trim();
+
+    if (trimmedReason.isEmpty) {
+      throw const CustomException('Unesite razlog otkazivanja rezervacije.');
+    }
+
+    if (trimmedReason.length > 500) {
+      throw const CustomException(
+        'Razlog otkazivanja može sadržavati najviše 500 znakova.',
+      );
+    }
+
+    return _putAppointment(
+      path: 'CancelForManager/$id',
+      body: {'reason': trimmedReason},
+    );
+  }
+
   Future<Appointment> startAppointment(int id) async {
     return _putAppointment(path: 'Start/$id');
   }

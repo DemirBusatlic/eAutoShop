@@ -9,6 +9,10 @@ import 'package:http/http.dart' as http;
 
 abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
   static const String baseUrl = 'http://${ApiHost.address}:${ApiHost.port}';
+  static bool Function(String authorization)? onUnauthorized;
+  static const _connectionError =
+      'Nije moguće pristupiti serveru. '
+      'Provjerite da li je API pokrenut.';
 
   final FlutterSecureStorage storage = const FlutterSecureStorage();
   final String endpoint;
@@ -32,29 +36,22 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
   }) async {
     try {
       final uri = _createUri(customEndpoint: customEndpoint, filter: filter);
-
       final response = await http.get(uri, headers: await createHeaders());
+      if (!_isSuccessful(response.statusCode)) handleHttpError(response);
 
-      if (_isSuccessful(response.statusCode)) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final resultData = data['result'] as List<dynamic>? ?? [];
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final resultData = data['result'] as List<dynamic>? ?? [];
 
-        return SearchResult<T>(
-          count: data['count'] as int? ?? resultData.length,
-          result: resultData
-              .map((item) => fromJson(item as Map<String, dynamic>))
-              .toList(),
-        );
-      }
-
-      handleHttpError(response);
+      return SearchResult<T>(
+        count: data['count'] as int? ?? resultData.length,
+        result: resultData
+            .map((item) => fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
     } on CustomException {
       rethrow;
     } catch (_) {
-      throw CustomException(
-        'Nije moguće pristupiti serveru. '
-        'Provjerite da li je API pokrenut.',
-      );
+      throw CustomException(_connectionError);
     }
   }
 
@@ -65,22 +62,13 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
   }) async {
     try {
       final uri = Uri.parse('${_createEndpoint(customEndpoint)}/$id');
-
       final response = await http.get(uri, headers: await createHeaders());
-
-      if (_isSuccessful(response.statusCode)) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        return fromJson(data);
-      }
-
-      handleHttpError(response);
+      if (!_isSuccessful(response.statusCode)) handleHttpError(response);
+      return fromJson(jsonDecode(response.body) as Map<String, dynamic>);
     } on CustomException {
       rethrow;
     } catch (_) {
-      throw CustomException(
-        'Nije moguće pristupiti serveru. '
-        'Provjerite da li je API pokrenut.',
-      );
+      throw CustomException(_connectionError);
     }
   }
 
@@ -96,19 +84,12 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
         body: jsonEncode(toJson(item)),
       );
 
-      if (_isSuccessful(response.statusCode)) {
-        notifyListeners();
-        return;
-      }
-
-      handleHttpError(response);
+      if (!_isSuccessful(response.statusCode)) handleHttpError(response);
+      notifyListeners();
     } on CustomException {
       rethrow;
     } catch (_) {
-      throw CustomException(
-        'Nije moguće pristupiti serveru. '
-        'Provjerite da li je API pokrenut.',
-      );
+      throw CustomException(_connectionError);
     }
   }
 
@@ -125,19 +106,12 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
         body: jsonEncode(toJson(item)),
       );
 
-      if (_isSuccessful(response.statusCode)) {
-        notifyListeners();
-        return;
-      }
-
-      handleHttpError(response);
+      if (!_isSuccessful(response.statusCode)) handleHttpError(response);
+      notifyListeners();
     } on CustomException {
       rethrow;
     } catch (_) {
-      throw CustomException(
-        'Nije moguće pristupiti serveru. '
-        'Provjerite da li je API pokrenut.',
-      );
+      throw CustomException(_connectionError);
     }
   }
 
@@ -148,19 +122,12 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
         headers: await createHeaders(),
       );
 
-      if (_isSuccessful(response.statusCode)) {
-        notifyListeners();
-        return;
-      }
-
-      handleHttpError(response);
+      if (!_isSuccessful(response.statusCode)) handleHttpError(response);
+      notifyListeners();
     } on CustomException {
       rethrow;
     } catch (_) {
-      throw CustomException(
-        'Nije moguće pristupiti serveru. '
-        'Provjerite da li je API pokrenut.',
-      );
+      throw CustomException(_connectionError);
     }
   }
 
@@ -176,7 +143,6 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
     final path = customEndpoint.isEmpty
         ? endpoint
         : '$endpoint/$customEndpoint';
-
     return '$baseUrl/$path';
   }
 
@@ -185,15 +151,21 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
   }
 
   Never handleHttpError(http.Response response) {
+    if (response.statusCode == 401) {
+      final authorization = response.request?.headers['Authorization'];
+      if (authorization != null &&
+          onUnauthorized?.call(authorization) == true) {
+        throw CustomException('Vaša sesija je istekla. Prijavite se ponovo.');
+      }
+    }
+
     String message = 'Greška servera (${response.statusCode}).';
 
     if (response.body.trim().isNotEmpty) {
       try {
         final body = jsonDecode(response.body);
-
         if (body is Map<String, dynamic>) {
           final extractedError = _extractErrorMessage(body['errors']);
-
           if (extractedError != null) {
             message = extractedError;
           } else if (body['message']?.toString().trim().isNotEmpty == true) {
@@ -208,33 +180,15 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
         message = response.body.trim();
       }
     }
-
     throw CustomException(message);
   }
 
   String? _extractErrorMessage(dynamic errors) {
-    if (errors is! Map<String, dynamic> || errors.isEmpty) {
-      return null;
-    }
-
-    const preferredKeys = ['UserError', 'error'];
-
-    for (final key in preferredKeys) {
+    if (errors is! Map<String, dynamic> || errors.isEmpty) return null;
+    for (final key in ['UserError', 'error', ...errors.keys]) {
       final message = _readErrorValue(errors[key]);
-
-      if (message != null) {
-        return message;
-      }
+      if (message != null) return message;
     }
-
-    for (final value in errors.values) {
-      final message = _readErrorValue(value);
-
-      if (message != null) {
-        return message;
-      }
-    }
-
     return null;
   }
 
@@ -243,11 +197,7 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
       final message = value.first.toString().trim();
       return message.isEmpty ? null : message;
     }
-
-    if (value is String && value.trim().isNotEmpty) {
-      return value.trim();
-    }
-
+    if (value is String && value.trim().isNotEmpty) return value.trim();
     return null;
   }
 }

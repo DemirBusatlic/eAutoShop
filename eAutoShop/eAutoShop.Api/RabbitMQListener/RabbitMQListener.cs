@@ -122,7 +122,8 @@ namespace eAutoShop.Api.RabbitMQListener
                     await reportNotificationService.SendServiceNotification(
                             notification.Username,
                             notification.NotificationType,
-                            notification.Message);
+                            notification.Message,
+                            notification.ReportId);
 
                     await _channel.BasicAckAsync(
                         deliveryTag: eventArgs.DeliveryTag,

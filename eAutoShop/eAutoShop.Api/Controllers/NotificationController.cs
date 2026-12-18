@@ -21,22 +21,28 @@ namespace eAutoShop.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<List<NotificationModel>> Get()
+        public async Task<PageResult<NotificationModel>> Get([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         {
-            return await _notificationService.GetByUser(GetRequiredUserId());
+            return await _notificationService.GetByUser(GetRequiredUserId(),page, pageSize);
+        }
+
+        [HttpGet("UnreadCount")]
+        public async Task<int> GetUnreadCount()
+        {
+            return await _notificationService.GetUnreadCount(GetRequiredUserId());
         }
 
         [HttpPut("MarkAsRead/{id}")]
         public async Task<NotificationModel> MarkAsRead(int id)
         {
-            return await _notificationService.MarkAsRead(id,GetRequiredUserId());
+            return await _notificationService.MarkAsRead(id, GetRequiredUserId());
         }
 
         private int GetRequiredUserId()
         {
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            if (!int.TryParse(userIdClaim, out var userId))
+            if (!int.TryParse(userIdClaim, out var userId) || userId <= 0)
             {
                 throw new UserException("Prijavljeni korisnik nije pronađen.");
             }

@@ -128,19 +128,27 @@ namespace eAutoShop.Services.Services
             };
         }
 
-        public async Task<OrderModel> VerifyPayment(int orderId, int customerId)
+        public async Task<(OrderModel Order, bool PaymentJustConfirmed)> VerifyPayment(int orderId, int customerId)
         {
-            var order = await _context.Orders.Include(x => x.Customer).Include(x => x.City).FirstOrDefaultAsync(x => x.Id == orderId) ?? throw new UserException("Order not found.");
+            var order = await _context.Orders
+                .AsNoTracking()
+                .Include(x => x.Customer)
+                .Include(x => x.City)
+                .FirstOrDefaultAsync(x => x.Id == orderId) ?? throw new UserException("Order not found.");
 
             if (order.CustomerId != customerId)
             {
                 throw new UserException("You cannot verify another user's payment.");
             }
 
-            
-            if (order.State == OrderStates.OnHold || order.State == OrderStates.Accepted || order.State == OrderStates.Completed)
+            if (order.State == OrderStates.OnHold ||order.State == OrderStates.Accepted || order.State == OrderStates.Completed)
             {
-                return _mapper.Map<OrderModel>(order);
+                return (_mapper.Map<OrderModel>(order), false);
+            }
+
+            if (order.State != OrderStates.MissingPayment)
+            {
+                throw new UserException("Payment verification is not allowed for this order.");
             }
 
             if (string.IsNullOrWhiteSpace(order.PaymentIntentId))
@@ -151,7 +159,7 @@ namespace eAutoShop.Services.Services
             var service = new PaymentIntentService();
             var intent = await service.GetAsync(order.PaymentIntentId);
 
-            var expectedAmount = (long)Math.Round(order.TotalAmount * 100,MidpointRounding.AwayFromZero);
+            var expectedAmount = (long)Math.Round(order.TotalAmount * 100, MidpointRounding.AwayFromZero);
 
             if (intent.Status != "succeeded")
             {
@@ -163,26 +171,46 @@ namespace eAutoShop.Services.Services
                 throw new UserException("Paid amount does not match the order amount.");
             }
 
-            if (!string.Equals(intent.Currency,"eur",StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(intent.Currency, "eur", StringComparison.OrdinalIgnoreCase))
             {
                 throw new UserException("Invalid payment currency.");
             }
 
-            if (!intent.Metadata.TryGetValue("order_id",out var metadataOrderId) ||metadataOrderId != order.Id.ToString())
+            if (!intent.Metadata.TryGetValue("order_id", out var metadataOrderId) || metadataOrderId != order.Id.ToString())
             {
                 throw new UserException("Payment does not belong to this order.");
             }
 
-            if (!intent.Metadata.TryGetValue("customer_id",out var metadataCustomerId) ||metadataCustomerId != customerId.ToString())
+            if (!intent.Metadata.TryGetValue("customer_id", out var metadataCustomerId) || metadataCustomerId != customerId.ToString())
             {
                 throw new UserException("Payment does not belong to this customer.");
             }
 
+            var affectedRows = await _context.Orders.Where(x => x.Id == orderId &&
+                            x.CustomerId == customerId &&
+                            x.State == OrderStates.MissingPayment &&
+                            x.PaymentIntentId == order.PaymentIntentId &&
+                            x.TotalAmount == order.TotalAmount).ExecuteUpdateAsync(setters => setters.SetProperty(x => x.State, OrderStates.OnHold));
+
+            if (affectedRows == 0)
+            {
+                var currentOrder = await _context.Orders
+                    .AsNoTracking()
+                    .Include(x => x.Customer)
+                    .Include(x => x.City)
+                    .FirstOrDefaultAsync(x => x.Id == orderId && x.CustomerId == customerId) ?? throw new UserException("Order not found.");
+
+                if (currentOrder.State == OrderStates.OnHold || currentOrder.State == OrderStates.Accepted || currentOrder.State == OrderStates.Completed)
+                {
+                    return (_mapper.Map<OrderModel>(currentOrder), false);
+                }
+
+                throw new UserException("Order has changed. Please try again.");
+            }
+
             order.State = OrderStates.OnHold;
 
-            await _context.SaveChangesAsync();
-
-            return _mapper.Map<OrderModel>(order);
+            return (_mapper.Map<OrderModel>(order), true);
         }
     }
 }
