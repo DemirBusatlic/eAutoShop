@@ -8,6 +8,7 @@ using eAutoShop.Services.Database;
 using eAutoShop.Services.Helpers;
 using eAutoShop.Services.Interfaces;
 using eAutoShop.Services.Services.eAutoShop.Services.Database;
+using Mapster;
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -43,6 +44,11 @@ namespace eAutoShop.Services.Services
         {
             if (search != null)
             {
+                if (search.EmployeesOnly == true)
+                {
+                    query = query.Where(x => x.Role.Name == UserRoles.Salesperson || x.Role.Name == UserRoles.Technician);
+                }
+
                 if (!string.IsNullOrWhiteSpace(search.Role))
                 {
                     query = query.Where(x => x.Role.Name == search.Role);
@@ -64,7 +70,7 @@ namespace eAutoShop.Services.Services
                 }
             }
 
-            return query;
+            return query.OrderBy(x => x.Name).ThenBy(x => x.Surname).ThenBy(x => x.Id);
         }
 
         public async Task ChangeActiveStatus(int id)
@@ -163,7 +169,7 @@ namespace eAutoShop.Services.Services
                 return;
             }
 
-            var previousTokens = await _context.PasswordResetTokens.Where(x =>x.UserId == user.Id &&x.UsedAt == null && x.RevokedAt == null).ToListAsync();
+            var previousTokens = await _context.PasswordResetTokens.Where(x => x.UserId == user.Id && x.UsedAt == null && x.RevokedAt == null).ToListAsync();
 
             foreach (var previousToken in previousTokens)
             {
@@ -182,24 +188,28 @@ namespace eAutoShop.Services.Services
             };
 
             _context.PasswordResetTokens.Add(passwordResetToken);
-            await _context.SaveChangesAsync();
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
             {
+                await _context.SaveChangesAsync();
+
                 await _rabbitMQService.SendPasswordResetEmail(new PasswordResetEmailModel
-                    {
-                        Email = user.Email,
-                        RecipientName = $"{user.Name} {user.Surname}".Trim(),
-                        Code = code,
-                        ExpiresAt = passwordResetToken.ExpiresAt
-                    });
+                {
+                    Email = user.Email,
+                    RecipientName = $"{user.Name} {user.Surname}".Trim(),
+                    Code = code,
+                    ExpiresAt = passwordResetToken.ExpiresAt
+                });
+
+                await transaction.CommitAsync();
             }
             catch (Exception exception)
             {
-                passwordResetToken.RevokedAt = DateTime.UtcNow;
-                await _context.SaveChangesAsync();
+                await transaction.RollbackAsync();
 
-                _logger.LogError(exception, "Password reset email could not be queued for user {UserId}.", user.Id);
+                _logger.LogError(exception, "Password reset request failed for user {UserId}.", user.Id);
 
                 throw new UserException("Password reset request could not be processed. Please try again.");
             }
@@ -267,7 +277,7 @@ namespace eAutoShop.Services.Services
                 throw new UserException("Reset code is invalid or has expired.");
             }
 
-            var validCode = BCrypt.Net.BCrypt.Verify(code,resetToken.CodeHash);
+            var validCode = BCrypt.Net.BCrypt.Verify(code, resetToken.CodeHash);
 
             if (!validCode)
             {
@@ -292,7 +302,7 @@ namespace eAutoShop.Services.Services
 
             resetToken.UsedAt = now;
 
-            var otherActiveResetTokens =await _context.PasswordResetTokens.Where(x =>x.UserId == user.Id && x.Id != resetToken.Id && x.UsedAt == null && x.RevokedAt == null).ToListAsync();
+            var otherActiveResetTokens = await _context.PasswordResetTokens.Where(x => x.UserId == user.Id && x.Id != resetToken.Id && x.UsedAt == null && x.RevokedAt == null).ToListAsync();
 
             foreach (var otherResetToken in otherActiveResetTokens)
             {
@@ -470,7 +480,7 @@ namespace eAutoShop.Services.Services
                 var currentUser = _httpContextAccessor.HttpContext?.User;
                 var userIdClaim = currentUser?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-                if (currentUser == null || !currentUser.IsInRole(UserRoles.Manager) ||!int.TryParse(userIdClaim, out var currentUserId) || currentUserId <= 0)
+                if (currentUser == null || !currentUser.IsInRole(UserRoles.Manager) || !int.TryParse(userIdClaim, out var currentUserId) || currentUserId <= 0)
                 {
                     throw new UserException("Unauthorized.");
                 }
@@ -503,7 +513,7 @@ namespace eAutoShop.Services.Services
                 entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
                 passwordChanged = true;
 
-                var activeResetTokens = await _context.PasswordResetTokens.Where(x => x.UserId == entity.Id &&x.UsedAt == null && x.RevokedAt == null).ToListAsync();
+                var activeResetTokens = await _context.PasswordResetTokens.Where(x => x.UserId == entity.Id && x.UsedAt == null && x.RevokedAt == null).ToListAsync();
 
                 var revokedAt = DateTime.UtcNow;
 
@@ -597,12 +607,12 @@ namespace eAutoShop.Services.Services
 
             if (request.Address != null)
             {
-                entity.Address = string.IsNullOrWhiteSpace(request.Address)? null : request.Address.Trim();
+                entity.Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
             }
 
             if (request.PostalCode != null)
             {
-                entity.PostalCode = string.IsNullOrWhiteSpace(request.PostalCode)? null : request.PostalCode.Trim();
+                entity.PostalCode = string.IsNullOrWhiteSpace(request.PostalCode) ? null : request.PostalCode.Trim();
             }
 
             if (request.CityId.HasValue)
@@ -653,7 +663,7 @@ namespace eAutoShop.Services.Services
             return await Insert(insertRequest);
         }
 
-        public override async Task BeforeInsert(User entity,UserInsertRequest request)
+        public override async Task BeforeInsert(User entity, UserInsertRequest request)
         {
             var username = request.Username?.Trim();
             var email = request.Email?.Trim().ToLowerInvariant();
@@ -699,7 +709,7 @@ namespace eAutoShop.Services.Services
                 throw new UserException("Selected city doesn't exist.");
             }
 
-            if (!request.RoleId.HasValue ||!await _context.Roles.AnyAsync(x => x.Id == request.RoleId.Value))
+            if (!request.RoleId.HasValue || !await _context.Roles.AnyAsync(x => x.Id == request.RoleId.Value))
             {
                 throw new UserException("Selected role doesn't exist.");
             }
@@ -730,18 +740,35 @@ namespace eAutoShop.Services.Services
             entity.Phone = phone;
             entity.Gender = gender;
 
-            entity.Address =string.IsNullOrWhiteSpace(request.Address)? null: request.Address.Trim();
+            entity.Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
 
-            entity.PostalCode =string.IsNullOrWhiteSpace(request.PostalCode)? null: request.PostalCode.Trim();
+            entity.PostalCode = string.IsNullOrWhiteSpace(request.PostalCode) ? null : request.PostalCode.Trim();
 
-            entity.PasswordHash =BCrypt.Net.BCrypt.HashPassword(request.Password);
+            entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
 
             entity.CreatedAt = DateTime.UtcNow;
             entity.Active = true;
 
-            entity.Image =string.IsNullOrWhiteSpace(request.Image)? null: ImageValidator.Parse(request.Image);
+            entity.Image = string.IsNullOrWhiteSpace(request.Image) ? null : ImageValidator.Parse(request.Image);
 
             await base.BeforeInsert(entity, request);
+        }
+        protected override List<UserModel> MapList(List<User> entities)
+        {
+            var config = _mapper.Config.Fork(settings =>
+            {
+                settings.ForType<User, UserModel>()
+                   .Ignore(destination => destination.Image!);
+            });
+
+            var models = entities.Adapt<List<UserModel>>(config);
+
+            for (var i = 0; i < entities.Count; i++)
+            {
+                models[i].Image = ThumbnailHelper.Create(entities[i].Image);
+            }
+
+            return models;
         }
     }
 }

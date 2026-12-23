@@ -37,7 +37,7 @@ namespace eAutoShop.Services.Services
             return query
                 .OrderBy(x => x.CarManufacturer.Name)
                 .ThenBy(x => x.Name)
-                .ThenBy(x => x.ModelYear);
+                .ThenBy(x => x.ModelYear).ThenBy(x => x.Id);
         }
 
         public override async Task BeforeInsert(CarModel db, CarModelInsertRequest insert)
@@ -96,7 +96,7 @@ namespace eAutoShop.Services.Services
 
         private async Task ValidateManufacturer(int manufacturerId)
         {
-            var exists = await _context.CarManufacturers.AnyAsync( x => x.Id == manufacturerId);
+            var exists = await _context.CarManufacturers.AnyAsync(x => x.Id == manufacturerId);
 
             if (!exists)
             {
@@ -115,24 +115,24 @@ namespace eAutoShop.Services.Services
 
             var query = _context.CarManufacturers
                 .AsNoTracking()
-                .OrderBy(x => x.Name);
+                .OrderBy(x => x.Name).ThenBy(x => x.Id);
 
             var count = await query.CountAsync();
             var manufacturers = await query
-                .Skip((page - 1) * pageSize)
+                .Skip((int)Math.Min((long)(page - 1) * pageSize, count))
                 .Take(pageSize)
                 .Include(x => x.CarModels)
                 .ToListAsync();
 
             var result = manufacturers.Select(manufacturer => new CarModelGetByManufacturerModel
-                {
-                    Manufacturer =_mapper.Map<CarManufacturerModel>(manufacturer),
+            {
+                Manufacturer = _mapper.Map<CarManufacturerModel>(manufacturer),
 
-                    Models = _mapper.Map<List<CarModelModel>>(manufacturer.CarModels
+                Models = _mapper.Map<List<CarModelModel>>(manufacturer.CarModels
                             .OrderBy(x => x.Name)
-                            .ThenBy(x => x.ModelYear)
+                            .ThenBy(x => x.ModelYear).ThenBy(x => x.Id)
                             .ToList())
-                }).ToList();
+            }).ToList();
 
             return new PageResult<CarModelGetByManufacturerModel>
             {
@@ -142,4 +142,3 @@ namespace eAutoShop.Services.Services
         }
     }
 }
-

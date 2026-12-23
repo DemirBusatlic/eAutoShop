@@ -5,6 +5,7 @@ import 'package:eautoshop_desktop/providers/auth_provider.dart';
 import 'package:eautoshop_desktop/providers/employee_task_provider.dart';
 import 'package:eautoshop_desktop/providers/user_provider.dart';
 import 'package:eautoshop_desktop/utilities/custom_exception.dart';
+import 'package:eautoshop_desktop/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -548,7 +549,7 @@ class _EmployeeTaskCreateDialogState extends State<_EmployeeTaskCreateDialog> {
     });
 
     try {
-      await context.read<UserProvider>().getEmployees(active: true);
+      await context.read<UserProvider>().getAvailableEmployees();
     } on CustomException catch (error) {
       _loadError = error.message;
     } catch (_) {
@@ -628,7 +629,7 @@ class _EmployeeTaskCreateDialogState extends State<_EmployeeTaskCreateDialog> {
         ),
         if (!_isLoading &&
             _loadError == null &&
-            userProvider.employees.isNotEmpty)
+            userProvider.availableEmployees.isNotEmpty)
           FilledButton.icon(
             onPressed: _submit,
             icon: const Icon(Icons.add_task),
@@ -664,7 +665,7 @@ class _EmployeeTaskCreateDialogState extends State<_EmployeeTaskCreateDialog> {
       );
     }
 
-    if (userProvider.employees.isEmpty) {
+    if (userProvider.availableEmployees.isEmpty) {
       return const SizedBox(
         height: 120,
         child: Center(child: Text('Nema aktivnih prodavača ili tehničara.')),
@@ -718,13 +719,13 @@ class _EmployeeTaskCreateDialogState extends State<_EmployeeTaskCreateDialog> {
                 labelText: 'Zaposlenik',
                 prefixIcon: Icon(Icons.person_outline),
               ),
-              items: userProvider.employees.map((employee) {
+              items: userProvider.availableEmployees.map((employee) {
                 final name =
                     '${employee.name ?? ''} '
                             '${employee.surname ?? ''}'
                         .trim();
 
-                final role = employee.roleName == 'technician'
+                final role = employee.roleName == UserRoles.technician
                     ? 'tehničar'
                     : 'prodavač';
 

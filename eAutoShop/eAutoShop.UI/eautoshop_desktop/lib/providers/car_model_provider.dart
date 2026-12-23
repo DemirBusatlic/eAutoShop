@@ -44,17 +44,13 @@ class CarModelProvider extends BaseProvider<CarModel, CarModelInsertUpdate> {
 
   Future<void> insertModel(CarModelInsertUpdate request) async {
     await insert(request, toJson: (item) => item.toJson());
-    await getModels();
   }
 
   Future<void> updateModel(int id, CarModelInsertUpdate request) async {
     await update(id: id, item: request, toJson: (item) => item.toJson());
-
-    await getModels();
   }
 
   Future<void> deleteModel(int id) async {
     await delete(id);
-    await getModels();
   }
 }

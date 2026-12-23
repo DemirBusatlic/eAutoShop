@@ -14,7 +14,7 @@ class OrderItemProvider extends BaseProvider<OrderItem, OrderItem> {
     notifyListeners();
 
     try {
-      final SearchResult<OrderItem> searchResult = await get(
+      final SearchResult<OrderItem> searchResult = await getAllPages(
         filter: {'OrderId': orderId},
         fromJson: OrderItem.fromJson,
       );

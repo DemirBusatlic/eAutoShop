@@ -1,10 +1,9 @@
-import 'dart:convert';
-
 import 'package:eautoshop_mobile/models/city/city.dart';
 import 'package:eautoshop_mobile/models/user/user_register.dart';
 import 'package:eautoshop_mobile/providers/city_provider.dart';
 import 'package:eautoshop_mobile/providers/user_provider.dart';
 import 'package:eautoshop_mobile/screens/login_screen.dart';
+import 'package:eautoshop_mobile/utilities/image_helper.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -134,7 +133,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       postalCode: _nullIfEmpty(_postalCodeController.text),
       password: _passwordController.text,
       passwordConfirm: _confirmPasswordController.text,
-      image: _imageBytes == null ? null : base64Encode(_imageBytes!),
+      image: _imageBytes == null ? null : ImageHelper.encode(_imageBytes!),
     );
 
     try {

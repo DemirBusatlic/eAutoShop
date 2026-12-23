@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:eautoshop_mobile/models/car_model/car_model.dart';
 import 'package:eautoshop_mobile/models/car_model/car_models_by_manufacturer.dart';
 import 'package:eautoshop_mobile/models/city/city.dart';
@@ -15,6 +12,7 @@ import 'package:eautoshop_mobile/providers/product_category_provider.dart';
 import 'package:eautoshop_mobile/providers/product_provider.dart';
 import 'package:eautoshop_mobile/providers/product_recommender_provider.dart';
 import 'package:eautoshop_mobile/screens/master_screen.dart';
+import 'package:eautoshop_mobile/utilities/image_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart' as stripe;
 import 'package:provider/provider.dart';
@@ -224,30 +222,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
       .map((entry) => ProductOrder(entry.key, entry.value))
       .toList();
 
-  Uint8List? _decodeImage(String? imageData) {
-    if (imageData == null || imageData.trim().isEmpty) {
-      return null;
-    }
-
-    try {
-      final commaIndex = imageData.indexOf(',');
-      final payload = commaIndex >= 0
-          ? imageData.substring(commaIndex + 1)
-          : imageData;
-
-      return base64Decode(payload);
-    } on FormatException {
-      return null;
-    }
-  }
-
   Widget _productImage(
     Product product, {
     double? width,
     double? height,
     BoxFit fit = BoxFit.contain,
   }) {
-    final bytes = _decodeImage(product.imageData);
+    final bytes = ImageHelper.decode(product.imageData);
 
     if (bytes == null) {
       return SizedBox(
@@ -516,7 +497,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
+  Future<Product> _loadProductImage(Product item) async {
+    try {
+      return await context.read<ProductProvider>().getById(
+        id: item.id,
+        fromJson: Product.fromJson,
+      );
+    } catch (_) {
+      return item;
+    }
+  }
+
   void _showProductDetails(Product product) {
+    final original = _loadProductImage(product);
     final recommendations = _loadRecommendations();
 
     showDialog<void>(
@@ -532,7 +525,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 children: [
                   SizedBox(
                     height: 170,
-                    child: _productImage(product, fit: BoxFit.contain),
+                    child: FutureBuilder<Product>(
+                      future: original,
+                      builder: (_, snapshot) {
+                        final detail = snapshot.data;
+                        if (detail == null) {
+                          return _productImage(product);
+                        }
+                        return _productImage(detail);
+                      },
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _detailRow('Cijena', '${product.price.toStringAsFixed(2)} €'),

@@ -103,20 +103,20 @@ builder.Services.AddScoped<ReportNotificationService>();
 
 builder.Services.AddSingleton<IConnectionFactory>(_ =>
 {
-    var hostName =Environment.GetEnvironmentVariable("RABBITMQ_HOST")?? builder.Configuration["RabbitMQ:HostName"];
+    var hostName = Environment.GetEnvironmentVariable("RABBITMQ_HOST");
+    var userName = Environment.GetEnvironmentVariable("RABBITMQ_USERNAME");
+    var password = Environment.GetEnvironmentVariable("RABBITMQ_PASSWORD");
+    var portValue = Environment.GetEnvironmentVariable("RABBITMQ_PORT");
 
-    var userName =Environment.GetEnvironmentVariable("RABBITMQ_USERNAME")?? builder.Configuration["RabbitMQ:UserName"];
-
-    var password =Environment.GetEnvironmentVariable("RABBITMQ_PASSWORD") ?? builder.Configuration["RabbitMQ:Password"];
-
-    if (string.IsNullOrWhiteSpace(hostName) ||string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password))
+    if (string.IsNullOrWhiteSpace(hostName) || string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password) || !int.TryParse(portValue, out var port) || port < 1 || port > 65535)
     {
-        throw new InvalidOperationException("RabbitMQ konfiguracija nije potpuna. " +"Provjerite RABBITMQ_HOST, RABBITMQ_USERNAME " +"i RABBITMQ_PASSWORD.");
+        throw new InvalidOperationException("RabbitMQ konfiguracija nije ispravna. " + "Provjerite RABBITMQ_HOST, RABBITMQ_PORT, " + "RABBITMQ_USERNAME i RABBITMQ_PASSWORD.");
     }
 
     return new ConnectionFactory
     {
         HostName = hostName,
+        Port = port,
         UserName = userName,
         Password = password,
         RequestedHeartbeat = TimeSpan.FromSeconds(60),

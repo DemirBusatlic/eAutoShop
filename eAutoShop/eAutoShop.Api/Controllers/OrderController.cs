@@ -32,6 +32,19 @@ namespace eAutoShop.Api.Controllers
 
             return await (_service as IOrderService)!.Insert(request);
         }
+
+        [NonAction]
+        public override Task<OrderModel> Update(int id, OrderUpdateRequest update)
+        {
+            return base.Update(id, update);
+        }
+
+        [NonAction]
+        public override Task<IActionResult> Delete(int id)
+        {
+            return base.Delete(id);
+        }
+
         [Authorize(Roles = UserRoles.Manager + "," + UserRoles.Salesperson)]
         [HttpPut("Accept/{id}")]
         public virtual async Task<OrderModel> Accept(int id, OrderAcceptRequest orderAccept)

@@ -125,7 +125,7 @@ namespace eAutoShop.Services.Services
             var entity = await GetAppointment(id);
             var state = _baseAppointmentState.CreateState(entity.State);
 
-            return await state.Confirm(entity,request,managerUsername);
+            return await state.Confirm(entity, request, managerUsername);
         }
 
         public async Task<AppointmentModel> Reject(int id, string reason, string managerUsername)
@@ -211,10 +211,10 @@ namespace eAutoShop.Services.Services
             if (role == UserRoles.Manager)
             {
                 actionsAllowedForRole = new HashSet<string>
-                { 
-                    "Confirm", 
-                    "Reject", 
-                    "Cancel", 
+                {
+                    "Confirm",
+                    "Reject",
+                    "Cancel",
                     "SoftDelete"
                 };
             }
@@ -260,7 +260,7 @@ namespace eAutoShop.Services.Services
             query = AddFilter(query, search);
             query = AddInclude(query, search);
 
-            query = isEmployee ? query.Where(x => x.Employee != null && x.Employee.Username == username && !x.DeletedByShop) : query.Where(x => x.Customer.Username == username & !x.DeletedByCustomer);
+            query = isEmployee ? query.Where(x => x.Employee != null && x.Employee.Username == username && !x.DeletedByShop) : query.Where(x => x.Customer.Username == username && !x.DeletedByCustomer);
 
             var count = await query.CountAsync();
             var page = Math.Max(search.Page ?? DefaultPage, DefaultPage);
@@ -272,7 +272,7 @@ namespace eAutoShop.Services.Services
                 pageSize = MaxPageSize;
 
             var entities = await query
-                .Skip((page - 1) * pageSize)
+                .Skip((int)Math.Min((long)(page - 1) * pageSize, count))
                 .Take(pageSize)
                 .ToListAsync();
 
@@ -311,7 +311,7 @@ namespace eAutoShop.Services.Services
         {
             ValidateUsername(employeeUsername);
 
-            if (appointment.Employee == null ||!string.Equals(appointment.Employee.Username, employeeUsername, StringComparison.OrdinalIgnoreCase))
+            if (appointment.Employee == null || !string.Equals(appointment.Employee.Username, employeeUsername, StringComparison.OrdinalIgnoreCase))
             {
                 throw new UserException("Appointment is not assigned to the signed-in employee.");
             }

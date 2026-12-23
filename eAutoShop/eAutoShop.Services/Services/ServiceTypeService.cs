@@ -5,18 +5,19 @@ using eAutoShop.Model.SearchObjects;
 using eAutoShop.Services.Database;
 using eAutoShop.Services.Interfaces;
 using eAutoShop.Services.Helpers;
+using Mapster;
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 
 namespace eAutoShop.Services.Services
 {
-    public class ServiceTypeService: BaseCRUDService<ServiceTypeModel,ServiceType,ServiceTypeSearchObject,ServiceTypeInsertRequest,ServiceTypeUpdateRequest>,IServiceTypeService
+    public class ServiceTypeService : BaseCRUDService<ServiceTypeModel, ServiceType, ServiceTypeSearchObject, ServiceTypeInsertRequest, ServiceTypeUpdateRequest>, IServiceTypeService
     {
-        public ServiceTypeService(AutoShopContext context,IMapper mapper): base(context, mapper)
+        public ServiceTypeService(AutoShopContext context, IMapper mapper) : base(context, mapper)
         {
         }
 
-        public override IQueryable<ServiceType> AddFilter(IQueryable<ServiceType> query,ServiceTypeSearchObject? search = null)
+        public override IQueryable<ServiceType> AddFilter(IQueryable<ServiceType> query, ServiceTypeSearchObject? search = null)
         {
             if (!string.IsNullOrWhiteSpace(search?.Name))
             {
@@ -25,10 +26,10 @@ namespace eAutoShop.Services.Services
                 query = query.Where(x => x.Name.Contains(name));
             }
 
-            return query.OrderBy(x => x.Name);
+            return query.OrderBy(x => x.Name).ThenBy(x => x.Id);
         }
 
-        public override async Task BeforeInsert(ServiceType db,ServiceTypeInsertRequest insert)
+        public override async Task BeforeInsert(ServiceType db, ServiceTypeInsertRequest insert)
         {
             var name = insert.Name.Trim();
 
@@ -45,7 +46,7 @@ namespace eAutoShop.Services.Services
             await base.BeforeInsert(db, insert);
         }
 
-        public override async Task BeforeUpdate(ServiceType db,ServiceTypeUpdateRequest update)
+        public override async Task BeforeUpdate(ServiceType db, ServiceTypeUpdateRequest update)
         {
             var name = update.Name.Trim();
 
@@ -78,5 +79,22 @@ namespace eAutoShop.Services.Services
             await base.BeforeRemove(db);
         }
 
+        protected override List<ServiceTypeModel> MapList(List<ServiceType> entities)
+        {
+            var config = _mapper.Config.Fork(settings =>
+            {
+                settings.ForType<ServiceType, ServiceTypeModel>()
+                    .Ignore(destination => destination.Image);
+            });
+
+            var models = entities.Adapt<List<ServiceTypeModel>>(config);
+
+            for (var i = 0; i < entities.Count; i++)
+            {
+                models[i].Image = ThumbnailHelper.Create(entities[i].Image) ?? string.Empty;
+            }
+
+            return models;
+        }
     }
 }

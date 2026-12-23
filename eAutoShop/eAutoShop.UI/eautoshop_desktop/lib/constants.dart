@@ -1,10 +1,8 @@
 class ApiHost {
-  static const address = String.fromEnvironment(
-    'API_HOST',
-    defaultValue: 'localhost',
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:5236',
   );
-
-  static const port = String.fromEnvironment('API_PORT', defaultValue: '5236');
 }
 
 class AppConstants {
@@ -28,4 +26,11 @@ class AppRadius {
   static const card = 16.0;
   static const field = 12.0;
   static const button = 12.0;
+}
+
+abstract final class UserRoles {
+  static const String customer = 'customer';
+  static const String salesperson = 'salesperson';
+  static const String technician = 'technician';
+  static const String manager = 'manager';
 }

@@ -90,8 +90,8 @@ services:
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD}"
       RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '-rabbit loopback_users "none"'
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "${RABBITMQ_PORT}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT}:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     networks:
@@ -116,7 +116,8 @@ services:
       STRIPE_SECRET_KEY: "${STRIPE_SECRET_KEY}"
       STRIPE_PUBLISHABLE_KEY: "${STRIPE_PUBLISHABLE_KEY}"
       JWT_SECRET_KEY: "${JWT_SECRET_KEY}"
-      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_HOST: "${RABBITMQ_HOST}"
+      RABBITMQ_PORT: "${RABBITMQ_PORT}"
       RABBITMQ_USERNAME: "${RABBITMQ_USERNAME}"
       RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD}"
       REPORTS_PATH: "/app/reports"
@@ -142,7 +143,8 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Server=eautoshop-sql,1433;Database=190081;User Id=sa;Password=${MSSQL_SA_PASSWORD};ConnectRetryCount=10;TrustServerCertificate=True"
       DOTNET_ENVIRONMENT: "Development"
-      RABBITMQ_HOST: "rabbitmq"
+      RABBITMQ_HOST: "${RABBITMQ_HOST}"
+      RABBITMQ_PORT: "${RABBITMQ_PORT}"
       RABBITMQ_USERNAME: "${RABBITMQ_USERNAME}"
       RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD}"
       REPORTS_PATH: "/app/reports"

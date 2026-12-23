@@ -49,7 +49,7 @@ namespace eAutoShop.Services.Services
             if (search?.OrderId != null)
                 query = query.Where(x => x.OrderId == search.OrderId);
 
-            return base.AddFilter(query, search);
+            return base.AddFilter(query.OrderBy(x => x.Id), search);
         }
 
         public override IQueryable<OrderItem> AddFilterById(IQueryable<OrderItem> query, int id)

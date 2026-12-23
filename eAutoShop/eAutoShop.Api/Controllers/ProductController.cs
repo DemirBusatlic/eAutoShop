@@ -65,13 +65,27 @@ namespace eAutoShop.Api.Controllers
             return await (_service as IProductService)!.Insert(request);
         }
 
+        [Authorize(Roles = UserRoles.Manager + "," + UserRoles.Salesperson)]
+        [HttpPut("{id}")]
+        public override Task<ProductModel> Update(int id, [FromBody] ProductUpdateRequest update)
+        {
+            return base.Update(id, update);
+        }
+
+        [Authorize(Roles = UserRoles.Manager + "," + UserRoles.Salesperson)]
+        [HttpDelete("{id}")]
+        public override Task<IActionResult> Delete(int id)
+        {
+            return base.Delete(id);
+        }
+
         [Authorize(Roles =UserRoles.Manager + "," + UserRoles.Salesperson + "," + UserRoles.Technician + "," + UserRoles.Customer)]
         [HttpGet("active")]
         public async Task<PageResult<ProductModel>> GetActive([FromQuery] ProductSearchObject? search = null)
         {
             search ??= new ProductSearchObject();
 
-            search.State ??= ProductStates.Active;
+            search.State = ProductStates.Active;
 
             return await (_service as IProductService)!.Get(search);
         }

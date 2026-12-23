@@ -15,8 +15,7 @@ class SignalRNotificationsService {
 
   HubConnection? _connection;
 
-  String get _hubUrl =>
-      'http://${ApiHost.address}:${ApiHost.port}/notificationHub';
+  String get _hubUrl => '${ApiHost.baseUrl}/notificationHub';
 
   Future<void> startConnection(String token) async {
     if (token.isEmpty) {

@@ -775,6 +775,25 @@ class _OrderDetailsDialog extends StatelessWidget {
                     const SizedBox(height: AppPadding.small),
                     Text(order.shippingAddress),
                     Text('${order.shippingPostalCode} ${order.shippingCity}'),
+                    if (order.cancellationReason?.trim().isNotEmpty ==
+                        true) ...[
+                      const SizedBox(height: AppPadding.medium),
+                      const Text(
+                        'Razlog otkazivanja',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: AppPadding.small),
+                      Text(order.cancellationReason!.trim()),
+                    ],
+                    if (order.rejectionReason?.trim().isNotEmpty == true) ...[
+                      const SizedBox(height: AppPadding.medium),
+                      const Text(
+                        'Razlog odbijanja',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: AppPadding.small),
+                      Text(order.rejectionReason!.trim()),
+                    ],
                   ],
                 ),
               ),

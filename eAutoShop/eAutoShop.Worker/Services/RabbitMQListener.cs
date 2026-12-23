@@ -2,6 +2,7 @@
 using eAutoShop.Model.Request;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using System.Text;
@@ -13,14 +14,16 @@ namespace eAutoShop.Worker.Services
     {
         private readonly IConnectionFactory _connectionFactory;
         private readonly IServiceProvider _serviceProvider;
+        private readonly ILogger<RabbitMqListener> _logger;
 
         private IConnection? _connection;
         private IChannel? _channel;
 
-        public RabbitMqListener(IConnectionFactory connectionFactory, IServiceProvider serviceProvider)
+        public RabbitMqListener(IConnectionFactory connectionFactory, IServiceProvider serviceProvider, ILogger<RabbitMqListener> logger)
         {
             _connectionFactory = connectionFactory;
             _serviceProvider = serviceProvider;
+            _logger = logger;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -28,45 +31,15 @@ namespace eAutoShop.Worker.Services
             _connection = await _connectionFactory.CreateConnectionAsync(stoppingToken);
             _channel = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
 
-            await _channel.QueueDeclareAsync(
-                queue: "generate_product_report",
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
-                arguments: null,
-                cancellationToken: stoppingToken);
+            await _channel.QueueDeclareAsync(queue: "generate_product_report", durable: true,exclusive: false, autoDelete: false, arguments: null, cancellationToken: stoppingToken);
 
-            await _channel.QueueDeclareAsync(
-                queue: "generate_top_selling_products_report",
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
-                arguments: null,
-                cancellationToken: stoppingToken);
+            await _channel.QueueDeclareAsync(queue: "generate_top_selling_products_report", durable: true, exclusive: false, autoDelete: false, arguments: null, cancellationToken: stoppingToken);
 
-            await _channel.QueueDeclareAsync(
-                queue: "generate_monthly_revenue_report",
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
-                arguments: null,
-                cancellationToken: stoppingToken);
+            await _channel.QueueDeclareAsync(queue: "generate_monthly_revenue_report", durable: true, exclusive: false, autoDelete: false, arguments: null, cancellationToken: stoppingToken);
 
-            await _channel.QueueDeclareAsync(
-                queue: "generate_sales_by_category_report",
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
-                arguments: null,
-                cancellationToken: stoppingToken);
+            await _channel.QueueDeclareAsync(queue: "generate_sales_by_category_report", durable: true, exclusive: false, autoDelete: false, arguments: null, cancellationToken: stoppingToken);
 
-            await _channel.QueueDeclareAsync(
-                queue: "generate_top_customers_report",
-                durable: true,
-                exclusive: false,
-                autoDelete: false,
-                arguments: null,
-                cancellationToken: stoppingToken);
+            await _channel.QueueDeclareAsync(queue: "generate_top_customers_report", durable: true, exclusive: false, autoDelete: false, arguments: null, cancellationToken: stoppingToken);
 
             var consumer = new AsyncEventingBasicConsumer(_channel);
 
@@ -93,8 +66,7 @@ namespace eAutoShop.Worker.Services
 
                         await generateReportService.GenerateTopSellingProductsReport(request);
                     }
-                    else if (ea.RoutingKey ==
-                             "generate_monthly_revenue_report")
+                    else if (ea.RoutingKey == "generate_monthly_revenue_report")
                     {
                         var request =JsonSerializer.Deserialize<ReportRequest>(message)?? throw new JsonException("Neispravan zahtjev za izvještaj.");
 
@@ -121,40 +93,21 @@ namespace eAutoShop.Worker.Services
                 }
                 catch (Exception exception)
                 {
-                    Console.WriteLine($"Greška prilikom obrade RabbitMQ poruke: {exception.Message}");
+                    _logger.LogError(exception,"Greška prilikom obrade RabbitMQ poruke. RoutingKey: {RoutingKey}, DeliveryTag: {DeliveryTag}.", ea.RoutingKey, ea.DeliveryTag);
 
-                    await _channel.BasicNackAsync(deliveryTag: ea.DeliveryTag,multiple: false,requeue: false);
+                    await _channel.BasicNackAsync(deliveryTag: ea.DeliveryTag, multiple: false, requeue: false);
                 }
             };
 
-            await _channel.BasicConsumeAsync(queue: "generate_product_report", 
-                autoAck: false, 
-                consumer: consumer,
-                cancellationToken: stoppingToken);
+            await _channel.BasicConsumeAsync(queue: "generate_product_report", autoAck: false,  consumer: consumer, cancellationToken: stoppingToken);
 
-            await _channel.BasicConsumeAsync(
-                queue: "generate_top_selling_products_report",
-                autoAck: false,
-                consumer: consumer,
-                cancellationToken: stoppingToken);
+            await _channel.BasicConsumeAsync(queue: "generate_top_selling_products_report", autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
 
-            await _channel.BasicConsumeAsync(
-                queue: "generate_monthly_revenue_report",
-                autoAck: false,
-                consumer: consumer,
-                cancellationToken: stoppingToken);
+            await _channel.BasicConsumeAsync(queue: "generate_monthly_revenue_report", autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
 
-            await _channel.BasicConsumeAsync(
-                queue: "generate_sales_by_category_report",
-                autoAck: false,
-                consumer: consumer,
-                cancellationToken: stoppingToken);
+            await _channel.BasicConsumeAsync(queue: "generate_sales_by_category_report", autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
 
-            await _channel.BasicConsumeAsync(
-                queue: "generate_top_customers_report",
-                autoAck: false,
-                consumer: consumer,
-                cancellationToken: stoppingToken);
+            await _channel.BasicConsumeAsync(queue: "generate_top_customers_report", autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
 
             await Task.Delay(Timeout.Infinite, stoppingToken);
         }

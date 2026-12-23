@@ -18,18 +18,41 @@ namespace eAutoShop.Worker.Services
 
         public EmailService(IConfiguration configuration)
         {
-            _smtpHost = configuration["SMTP_HOST"] ?? throw new InvalidOperationException("SMTP_HOST is not configured.");
+            _smtpHost = GetRequiredSetting(configuration, "SMTP_HOST");
 
-            _smtpPort = int.TryParse(configuration["SMTP_PORT"],out var smtpPort)? smtpPort: 1025;
+            _smtpUsername = GetRequiredSetting(configuration, "SMTP_USERNAME");
 
-            _useSsl = bool.TryParse(configuration["SMTP_USE_SSL"], out var useSsl) && useSsl;
+            _smtpPassword = GetRequiredSetting(configuration, "SMTP_PASSWORD");
 
-            _smtpUsername = configuration["SMTP_USERNAME"];
-            _smtpPassword = configuration["SMTP_PASSWORD"];
+            _fromEmail = GetRequiredSetting(configuration, "SMTP_FROM_EMAIL");
 
-            _fromEmail = configuration["SMTP_FROM_EMAIL"] ?? "no-reply@eautoshop.local";
+            _fromName = GetRequiredSetting(configuration, "SMTP_FROM_NAME");
 
-            _fromName = configuration["SMTP_FROM_NAME"] ?? "eAutoShop";
+            if (!int.TryParse(configuration["SMTP_PORT"], out var smtpPort) || smtpPort < 1 || smtpPort > 65535)
+            {
+                throw new InvalidOperationException("SMTP_PORT is not valid.");
+            }
+
+            _smtpPort = smtpPort;
+
+            if (!bool.TryParse(configuration["SMTP_USE_SSL"], out var useSsl))
+            {
+                throw new InvalidOperationException("SMTP_USE_SSL is not valid.");
+            }
+
+            _useSsl = useSsl;
+        }
+
+        private static string GetRequiredSetting(IConfiguration configuration, string key)
+        {
+            var value = configuration[key];
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException($"{key} is not configured.");
+            }
+
+            return value;
         }
 
         public async Task SendPasswordResetEmail(PasswordResetEmailModel notification)

@@ -9,6 +9,7 @@ import 'package:eautoshop_mobile/providers/city_provider.dart';
 import 'package:eautoshop_mobile/providers/user_provider.dart';
 import 'package:eautoshop_mobile/screens/login_screen.dart';
 import 'package:eautoshop_mobile/screens/master_screen.dart';
+import 'package:eautoshop_mobile/utilities/image_helper.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -193,7 +194,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       postalCode: _postalCodeController.text.trim(),
       cityId: _selectedCityId,
       image: _imageChanged
-          ? (_imageBytes == null ? '' : base64Encode(_imageBytes!))
+          ? (_imageBytes == null ? '' : ImageHelper.encode(_imageBytes!))
           : null,
     );
 

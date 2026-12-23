@@ -9,13 +9,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace eAutoShop.Services.Services
 {
-    public class ProductCategoryService: BaseCRUDService<ProductCategoryModel,ProductCategory,ProductCategorySearchObject,ProductCategoryInsertRequest,ProductCategoryUpdateRequest>,IProductCategoryService
+    public class ProductCategoryService : BaseCRUDService<ProductCategoryModel, ProductCategory, ProductCategorySearchObject, ProductCategoryInsertRequest, ProductCategoryUpdateRequest>, IProductCategoryService
     {
-        public ProductCategoryService(AutoShopContext context,IMapper mapper): base(context, mapper)
+        public ProductCategoryService(AutoShopContext context, IMapper mapper) : base(context, mapper)
         {
         }
 
-        public override IQueryable<ProductCategory> AddFilter(IQueryable<ProductCategory> query,ProductCategorySearchObject? search = null)
+        public override IQueryable<ProductCategory> AddFilter(IQueryable<ProductCategory> query, ProductCategorySearchObject? search = null)
         {
             if (!string.IsNullOrWhiteSpace(search?.Name))
             {
@@ -24,10 +24,10 @@ namespace eAutoShop.Services.Services
                 query = query.Where(x => x.Name.Contains(name));
             }
 
-            return query.OrderBy(x => x.Name);
+            return query.OrderBy(x => x.Name).ThenBy(x => x.Id);
         }
 
-        public override async Task BeforeInsert(ProductCategory db,ProductCategoryInsertRequest insert)
+        public override async Task BeforeInsert(ProductCategory db, ProductCategoryInsertRequest insert)
         {
             var name = insert.Name.Trim();
 
@@ -43,7 +43,7 @@ namespace eAutoShop.Services.Services
             await base.BeforeInsert(db, insert);
         }
 
-        public override async Task BeforeUpdate(ProductCategory db,ProductCategoryUpdateRequest update)
+        public override async Task BeforeUpdate(ProductCategory db, ProductCategoryUpdateRequest update)
         {
             var name = update.Name.Trim();
 

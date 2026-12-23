@@ -88,19 +88,30 @@ namespace eAutoShop.Services.Services
             return base.AddFilter(query, search);
         }
 
+        public override IQueryable<Order> AddFilterById(IQueryable<Order> query, int id)
+        {
+            return base.AddFilterById(ApplyScope(query), id);
+        }
         private IQueryable<Order> ApplyScope(IQueryable<Order> query)
         {
-            var user = _httpContextAccessor.HttpContext?.User?? throw new UserException("Unauthorized.");
+            var user = _httpContextAccessor.HttpContext?.User
+                ?? throw new UserException("Unauthorized.");
 
             var role = GetCurrentUserRole(user);
-            var username = GetCurrentUsername(user);
 
             if (role == UserRoles.Customer)
             {
-                return query.Where(o => o.Customer != null && o.Customer.Username == username && !o.DeletedByCustomer);
+                var userId = GetCurrentUserId(user);
+
+                return query.Where(o => o.CustomerId == userId && !o.DeletedByCustomer);
             }
 
-            return query.Where(o => !o.DeletedByShop);
+            if (role == UserRoles.Manager || role == UserRoles.Salesperson || role == UserRoles.Technician)
+            {
+                return query.Where(o => !o.DeletedByShop);
+            }
+
+            throw new UserException("Unauthorized.");
         }
 
         private static string GetCurrentUserRole(ClaimsPrincipal user)
@@ -201,18 +212,15 @@ namespace eAutoShop.Services.Services
 
         public async Task<OrderModel> SoftDelete(int id)
         {
-            var entity = await _context.Orders.FindAsync(id);
+            var entity = await GetOrderForStateChange(id);
 
-            if (entity == null)
-
-                throw new UserException("Order not found.");
-
-            var user = _httpContextAccessor.HttpContext!.User;
+            var user = _httpContextAccessor.HttpContext?.User
+                ?? throw new UserException("Unauthorized.");
 
             var role = GetCurrentUserRole(user);
             var userId = GetCurrentUserId(user);
 
-            if (role == "customer" && entity.CustomerId != userId)
+            if (role == UserRoles.Customer && entity.CustomerId != userId)
             {
                 throw new UserException("You cannot delete another user's order.");
             }
@@ -244,7 +252,7 @@ namespace eAutoShop.Services.Services
 
         public async Task<List<string>> AllowedActions(int id)
         {
-            var entity = await _context.Orders.FindAsync(id);
+            var entity = await ApplyScope(_context.Orders).FirstOrDefaultAsync(x => x.Id == id);
 
             if (entity == null)
                 throw new UserException("Order not found.");

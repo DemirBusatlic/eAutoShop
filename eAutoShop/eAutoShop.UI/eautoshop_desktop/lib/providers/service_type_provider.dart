@@ -11,19 +11,20 @@ class ServiceTypeProvider
   int countOfItems = 0;
   bool isLoading = false;
 
-  Future<void> getTypes({
-    String? name,
-    int page = 1,
-    int pageSize = 100,
-  }) async {
+  Future<void> getTypes({String? name, int? page, int pageSize = 100}) async {
     isLoading = true;
     notifyListeners();
 
     try {
-      final SearchResult<ServiceType> searchResult = await get(
-        filter: {'name': name, 'page': page, 'pageSize': pageSize},
-        fromJson: ServiceType.fromJson,
-      );
+      final SearchResult<ServiceType> searchResult = page == null
+          ? await getAllPages(
+              filter: {'name': name},
+              fromJson: ServiceType.fromJson,
+            )
+          : await get(
+              filter: {'name': name, 'page': page, 'pageSize': pageSize},
+              fromJson: ServiceType.fromJson,
+            );
 
       types = searchResult.result;
       countOfItems = searchResult.count;
@@ -39,17 +40,13 @@ class ServiceTypeProvider
 
   Future<void> insertType(ServiceTypeInsertUpdate request) async {
     await insert(request, toJson: (item) => item.toJson());
-    await getTypes();
   }
 
   Future<void> updateType(int id, ServiceTypeInsertUpdate request) async {
     await update(id: id, item: request, toJson: (item) => item.toJson());
-
-    await getTypes();
   }
 
   Future<void> deleteType(int id) async {
     await delete(id);
-    await getTypes();
   }
 }

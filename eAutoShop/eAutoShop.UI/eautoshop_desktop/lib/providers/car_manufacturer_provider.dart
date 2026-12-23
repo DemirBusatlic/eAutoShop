@@ -13,17 +13,22 @@ class CarManufacturerProvider
 
   Future<void> getManufacturers({
     String? name,
-    int page = 1,
+    int? page,
     int pageSize = 100,
   }) async {
     isLoading = true;
     notifyListeners();
 
     try {
-      final SearchResult<CarManufacturer> searchResult = await get(
-        filter: {'name': name, 'page': page, 'pageSize': pageSize},
-        fromJson: CarManufacturer.fromJson,
-      );
+      final SearchResult<CarManufacturer> searchResult = page == null
+          ? await getAllPages(
+              filter: {'name': name},
+              fromJson: CarManufacturer.fromJson,
+            )
+          : await get(
+              filter: {'name': name, 'page': page, 'pageSize': pageSize},
+              fromJson: CarManufacturer.fromJson,
+            );
 
       manufacturers = searchResult.result;
       countOfItems = searchResult.count;
@@ -39,17 +44,13 @@ class CarManufacturerProvider
 
   Future<void> insertManufacturer(CatalogNameRequest request) async {
     await insert(request, toJson: (item) => item.toJson());
-    await getManufacturers();
   }
 
   Future<void> updateManufacturer(int id, CatalogNameRequest request) async {
     await update(id: id, item: request, toJson: (item) => item.toJson());
-
-    await getManufacturers();
   }
 
   Future<void> deleteManufacturer(int id) async {
     await delete(id);
-    await getManufacturers();
   }
 }

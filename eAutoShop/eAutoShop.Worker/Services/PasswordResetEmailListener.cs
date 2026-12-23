@@ -54,11 +54,7 @@ namespace eAutoShop.Worker.Services
                 await HandleMessage(eventArgs, stoppingToken);
             };
 
-            await _channel.BasicConsumeAsync(
-                queue: QueueName,
-                autoAck: false,
-                consumer: consumer,
-                cancellationToken: stoppingToken);
+            await _channel.BasicConsumeAsync(queue: QueueName, autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
 
             try
             {
@@ -88,10 +84,7 @@ namespace eAutoShop.Worker.Services
             {
                 _logger.LogError(exception, "Invalid password reset email message.");
 
-                await _channel.BasicNackAsync(
-                    deliveryTag: eventArgs.DeliveryTag,
-                    multiple: false,
-                    requeue: false);
+                await _channel.BasicNackAsync(deliveryTag: eventArgs.DeliveryTag, multiple: false, requeue: false);
 
                 return;
             }
@@ -116,10 +109,7 @@ namespace eAutoShop.Worker.Services
                 {
                     _logger.LogError(exception, "Password reset email recipient {Email} was rejected.", notification.Email);
 
-                    await _channel.BasicNackAsync(
-                        deliveryTag: eventArgs.DeliveryTag,
-                        multiple: false,
-                        requeue: false);
+                    await _channel.BasicNackAsync(deliveryTag: eventArgs.DeliveryTag,multiple: false, requeue: false);
 
                     return;
                 }

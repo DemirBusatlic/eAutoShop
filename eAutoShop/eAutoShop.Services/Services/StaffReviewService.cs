@@ -57,7 +57,7 @@ namespace eAutoShop.Services.Services
                 query = query.Where(x => x.Comment != null && x.Comment.Contains(search.CommentFTS));
             }
 
-            return base.AddFilter(query, search);
+            return base.AddFilter(query.OrderByDescending(x => x.Id), search);
         }
 
         public override async Task BeforeInsert(StaffReview db, StaffReviewInsertRequest insert)

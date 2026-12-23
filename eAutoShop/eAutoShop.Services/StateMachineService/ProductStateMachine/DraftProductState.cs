@@ -54,11 +54,10 @@ namespace eAutoShop.Services.StateMachineService.ProductStateMachine
                 entity.Description = string.IsNullOrWhiteSpace(request.Description)? null: request.Description.Trim();
             }
 
-            if (!string.IsNullOrWhiteSpace(request.ImageData))
+            if (request.ImageData != null)
             {
-                entity.Image = ImageValidator.Parse(request.ImageData);
+                entity.Image = string.IsNullOrWhiteSpace(request.ImageData)? null : ImageValidator.Parse(request.ImageData);
             }
-
             if (request.CarModelIds != null)
             {
                 await _context.Entry(entity).Collection(p => p.CarModels).LoadAsync();

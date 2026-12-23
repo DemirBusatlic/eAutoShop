@@ -18,20 +18,12 @@ public class RabbitMQService : IAsyncDisposable
 
         await using var channel = await connection.CreateChannelAsync();
 
-        await channel.QueueDeclareAsync(
-            queue: "report_ready",
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            arguments: null);
+        await channel.QueueDeclareAsync(queue: "report_ready", durable: true, exclusive: false, autoDelete: false, arguments: null);
 
         var message = JsonSerializer.Serialize(notification);
         var body = Encoding.UTF8.GetBytes(message);
 
-        await channel.BasicPublishAsync(
-            exchange: "",
-            routingKey: "report_ready",
-            body: body);
+        await channel.BasicPublishAsync(exchange: "",routingKey: "report_ready", body: body);
     }
 
     public async ValueTask DisposeAsync()

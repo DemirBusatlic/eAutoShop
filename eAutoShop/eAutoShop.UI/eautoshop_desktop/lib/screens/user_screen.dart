@@ -1,3 +1,4 @@
+import 'package:eautoshop_desktop/widgets/list_pager.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,6 +10,7 @@ import 'package:eautoshop_desktop/models/user/user_update.dart';
 import 'package:eautoshop_desktop/providers/city_provider.dart';
 import 'package:eautoshop_desktop/providers/user_provider.dart';
 import 'package:eautoshop_desktop/utilities/custom_exception.dart';
+import 'package:eautoshop_desktop/utilities/image_helper.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -43,6 +45,7 @@ class _UserScreenState extends State<UserScreen> {
   }
 
   Future<void> _loadInitialData() async {
+    _page = 1;
     setState(() {
       _initialLoading = true;
       _loadError = null;
@@ -65,10 +68,21 @@ class _UserScreenState extends State<UserScreen> {
     }
   }
 
-  Future<void> _search() async {
+  int _page = 1;
+  String _appliedSearch = '';
+
+  Future<void> _search() => _fetchPage(1, refreshFilter: true);
+
+  Future<void> _fetchPage(int page, {bool refreshFilter = false}) async {
+    if (refreshFilter) {
+      _appliedSearch = _searchController.text.trim();
+    }
+    setState(() => _page = page);
     try {
       await context.read<UserProvider>().getEmployees(
-        containsUsername: _searchController.text.trim(),
+        page: page,
+        pageSize: ListPager.size,
+        containsUsername: _appliedSearch,
       );
     } on CustomException catch (error) {
       _showMessage(error.message, isError: true);
@@ -80,7 +94,7 @@ class _UserScreenState extends State<UserScreen> {
     setState(() {});
 
     try {
-      await context.read<UserProvider>().getEmployees();
+      await _search();
     } on CustomException catch (error) {
       _showMessage(error.message, isError: true);
     }
@@ -164,9 +178,9 @@ class _UserScreenState extends State<UserScreen> {
 
   String _roleName(String? roleName) {
     switch (roleName?.toLowerCase()) {
-      case 'salesperson':
+      case UserRoles.salesperson:
         return 'Prodavač';
-      case 'technician':
+      case UserRoles.technician:
         return 'Tehničar';
       default:
         return roleName ?? 'Nije navedena';
@@ -230,6 +244,12 @@ class _UserScreenState extends State<UserScreen> {
                   : _buildTable(userProvider.employees),
             ),
           ),
+          if (!userProvider.isLoading)
+            ListPager(
+              page: _page,
+              count: userProvider.countOfItems,
+              onPage: (page) => _fetchPage(page),
+            ),
         ],
       ),
     );
@@ -413,6 +433,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
   int _selectedRoleId = 3;
   String _selectedGender = 'Male';
   String? _base64Image;
+  bool _imageChanged = false;
   bool _saving = false;
   bool _showPassword = false;
   bool _showPasswordConfirm = false;
@@ -421,7 +442,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
   bool _canChangePassword(User? currentUser) {
     return _isEditing &&
         currentUser != null &&
-        currentUser.roleName?.trim().toLowerCase() == 'manager' &&
+        currentUser.roleName?.trim().toLowerCase() == UserRoles.manager &&
         currentUser.id != widget.user!.id;
   }
 
@@ -496,7 +517,10 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
 
       if (!mounted) return;
 
-      setState(() => _base64Image = base64Encode(bytes));
+      setState(() {
+        _base64Image = base64Encode(bytes);
+        _imageChanged = true;
+      });
     } catch (_) {
       _showError('Odabrana slika nije mogla biti učitana.');
     }
@@ -533,7 +557,9 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
           postalCode: _emptyToNull(_postalCodeController.text),
           cityId: _selectedCityId,
           roleId: _selectedRoleId,
-          image: _base64Image,
+          image: _imageChanged
+              ? (ImageHelper.prepareForUpload(_base64Image) ?? '')
+              : null,
         );
 
         await provider.updateUser(id: widget.user!.id, request: request);
@@ -551,7 +577,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
           passwordConfirm: _passwordConfirmController.text,
           cityId: _selectedCityId!,
           roleId: _selectedRoleId,
-          image: _base64Image,
+          image: ImageHelper.prepareForUpload(_base64Image),
         );
 
         await provider.insert(request, toJson: (item) => item.toJson());
@@ -698,7 +724,10 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                       TextButton(
                         onPressed: _saving
                             ? null
-                            : () => setState(() => _base64Image = null),
+                            : () => setState(() {
+                                _base64Image = null;
+                                _imageChanged = true;
+                              }),
                         child: const Text('Ukloni sliku'),
                       ),
                     ],

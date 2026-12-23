@@ -6,8 +6,7 @@ class ReportNotificationService {
   HubConnection? _connection;
   bool _initialized = false;
 
-  String get _baseUrl =>
-      'http://${ApiHost.address}:${ApiHost.port}/reportNotificationHub';
+  String get _baseUrl => '${ApiHost.baseUrl}/reportNotificationHub';
 
   void Function(String notificationType, String message, String reportId)?
   onNotificationReceived;

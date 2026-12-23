@@ -1,6 +1,4 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
+import 'package:eautoshop_desktop/widgets/list_pager.dart';
 import 'package:eautoshop_desktop/models/car_manufacturer/car_manufacturer.dart';
 import 'package:eautoshop_desktop/models/car_model/car_model.dart';
 import 'package:eautoshop_desktop/models/car_model/car_model_insert_update.dart';
@@ -15,6 +13,7 @@ import 'package:eautoshop_desktop/providers/city_provider.dart';
 import 'package:eautoshop_desktop/providers/product_category_provider.dart';
 import 'package:eautoshop_desktop/providers/service_type_provider.dart';
 import 'package:eautoshop_desktop/utilities/custom_exception.dart';
+import 'package:eautoshop_desktop/utilities/image_helper.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -114,7 +113,6 @@ class _CatalogScreenState extends State<CatalogScreen>
     });
 
     try {
-      await context.read<CarManufacturerProvider>().getManufacturers();
       await _loadSelectedCatalog();
     } catch (error) {
       if (mounted) {
@@ -127,33 +125,60 @@ class _CatalogScreenState extends State<CatalogScreen>
     }
   }
 
-  Future<void> _loadSelectedCatalog() async {
-    final search = _searchController.text.trim();
+  int _page = 1;
+  String _appliedSearch = '';
+
+  Future<void> _loadSelectedCatalog() => _fetchPage(1, refreshFilter: true);
+
+  Future<void> _fetchPage(int page, {bool refreshFilter = false}) async {
+    if (refreshFilter) {
+      _appliedSearch = _searchController.text.trim();
+    }
+    setState(() => _page = page);
+    final search = _appliedSearch;
     final name = search.isEmpty ? null : search;
 
     try {
       switch (_selectedType) {
         case CatalogType.cities:
-          await context.read<CityProvider>().getCities(name: name);
+          await context.read<CityProvider>().getCities(
+            page: page,
+            pageSize: ListPager.size,
+            name: name,
+          );
           break;
         case CatalogType.categories:
           await context.read<ProductCategoryProvider>().getCategories(
+            page: page,
+            pageSize: ListPager.size,
             name: name,
           );
           break;
         case CatalogType.manufacturers:
           await context.read<CarManufacturerProvider>().getManufacturers(
+            page: page,
+            pageSize: ListPager.size,
             name: name,
           );
           break;
         case CatalogType.carModels:
-          await context.read<CarModelProvider>().getModels(
+          final models = context.read<CarModelProvider>();
+          if (refreshFilter) {
+            await context.read<CarManufacturerProvider>().getManufacturers();
+          }
+          await models.getModels(
+            page: page,
+            pageSize: ListPager.size,
             name: name,
             carManufacturerId: _manufacturerFilterId,
           );
           break;
         case CatalogType.serviceTypes:
-          await context.read<ServiceTypeProvider>().getTypes(name: name);
+          await context.read<ServiceTypeProvider>().getTypes(
+            page: page,
+            pageSize: ListPager.size,
+            name: name,
+          );
           break;
       }
 
@@ -429,8 +454,32 @@ class _CatalogScreenState extends State<CatalogScreen>
     yearController.dispose();
   }
 
+  Future<ServiceType?> _loadServiceTypeDetail(int id) async {
+    try {
+      return await context.read<ServiceTypeProvider>().getById(
+        id: id,
+        fromJson: ServiceType.fromJson,
+      );
+    } catch (error) {
+      if (mounted) {
+        _showMessage(
+          error is CustomException
+              ? error.message
+              : 'Učitavanje detalja nije uspjelo.',
+          isError: true,
+        );
+      }
+      return null;
+    }
+  }
+
   Future<void> _showServiceTypeDialog({ServiceType? type}) async {
-    final nameController = TextEditingController(text: type?.name ?? '');
+    final detail = type == null ? null : await _loadServiceTypeDetail(type.id);
+    if (!mounted || (type != null && detail == null)) {
+      return;
+    }
+
+    final nameController = TextEditingController(text: detail?.name ?? '');
     final formKey = GlobalKey<FormState>();
     String? selectedImage;
 
@@ -460,30 +509,34 @@ class _CatalogScreenState extends State<CatalogScreen>
                     onPressed: _isSaving
                         ? null
                         : () async {
-                            final image = await _selectImage();
-                            if (image != null) {
-                              setDialogState(() => selectedImage = image);
+                            try {
+                              final image = await _selectImage();
+                              if (dialogContext.mounted && image != null) {
+                                setDialogState(() => selectedImage = image);
+                              }
+                            } catch (error) {
+                              if (mounted) {
+                                _showMessage(_cleanError(error), isError: true);
+                              }
                             }
                           },
                     icon: const Icon(Icons.image_outlined),
                     label: Text(
                       selectedImage != null
                           ? 'Slika je odabrana'
-                          : type?.image.isNotEmpty == true
+                          : detail?.image.isNotEmpty == true
                           ? 'Promijeni sliku'
                           : 'Odaberi sliku',
                     ),
                   ),
                   if (selectedImage != null ||
-                      type?.image.isNotEmpty == true) ...[
+                      detail?.image.isNotEmpty == true) ...[
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 120,
-                      child: Image.memory(
-                        _decodeImage(selectedImage ?? type!.image),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            const Icon(Icons.broken_image_outlined, size: 48),
+                      child: _catalogImage(
+                        selectedImage ?? detail!.image,
+                        BoxFit.contain,
                       ),
                     ),
                   ],
@@ -555,13 +608,18 @@ class _CatalogScreenState extends State<CatalogScreen>
     if (bytes.length > 5 * 1024 * 1024) {
       throw const CustomException('Slika mora biti manja od 5 MB.');
     }
-    return base64Encode(bytes);
+    return ImageHelper.encode(bytes);
   }
 
-  Uint8List _decodeImage(String value) {
-    final commaIndex = value.indexOf(',');
-    return base64Decode(
-      commaIndex >= 0 ? value.substring(commaIndex + 1) : value,
+  Widget _catalogImage(String value, BoxFit fit) {
+    final bytes = ImageHelper.decode(value);
+    if (bytes == null) {
+      return const Icon(Icons.broken_image_outlined);
+    }
+    return Image.memory(
+      bytes,
+      fit: fit,
+      errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
     );
   }
 
@@ -692,6 +750,12 @@ class _CatalogScreenState extends State<CatalogScreen>
                     : _buildTable(),
               ),
             ),
+            if (!isLoading && _loadError == null)
+              ListPager(
+                page: _page,
+                count: _currentCount,
+                onPage: (page) => _fetchPage(page),
+              ),
           ],
         ),
       ),
@@ -907,12 +971,7 @@ class _CatalogScreenState extends State<CatalogScreen>
                     height: 48,
                     child: type.image.isEmpty
                         ? const Icon(Icons.image_not_supported_outlined)
-                        : Image.memory(
-                            _decodeImage(type.image),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                const Icon(Icons.broken_image_outlined),
-                          ),
+                        : _catalogImage(type.image, BoxFit.cover),
                   ),
                 ),
                 DataCell(SizedBox(width: 420, child: Text(type.name))),

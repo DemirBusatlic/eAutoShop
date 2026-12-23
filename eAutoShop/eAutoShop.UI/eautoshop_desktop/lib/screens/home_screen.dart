@@ -140,11 +140,11 @@ class HomeScreen extends StatelessWidget {
 
   String _roleLabel(String? role) {
     switch (role) {
-      case 'manager':
+      case UserRoles.manager:
         return 'menadžer';
-      case 'salesperson':
+      case UserRoles.salesperson:
         return 'prodajno osoblje';
-      case 'technician':
+      case UserRoles.technician:
         return 'tehničar';
       default:
         return 'zaposlenik';

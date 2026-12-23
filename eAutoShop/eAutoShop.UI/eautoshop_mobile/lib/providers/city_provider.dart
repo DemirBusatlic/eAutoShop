@@ -14,7 +14,7 @@ class CityProvider extends BaseProvider<City, City> {
     notifyListeners();
 
     try {
-      final SearchResult<City> searchResult = await get(
+      final SearchResult<City> searchResult = await getAllPages(
         fromJson: (json) => City.fromJson(json),
       );
 
@@ -36,7 +36,7 @@ class CityProvider extends BaseProvider<City, City> {
     notifyListeners();
 
     try {
-      final SearchResult<City> searchResult = await get(
+      final SearchResult<City> searchResult = await getAllPages(
         customEndpoint: 'RegistrationLookup',
         fromJson: (json) => City.fromJson(json),
       );

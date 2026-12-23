@@ -1,3 +1,4 @@
+import 'package:eautoshop_desktop/widgets/list_pager.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:eautoshop_desktop/constants.dart';
@@ -7,6 +8,7 @@ import 'package:eautoshop_desktop/models/user/user_update.dart';
 import 'package:eautoshop_desktop/providers/city_provider.dart';
 import 'package:eautoshop_desktop/providers/user_provider.dart';
 import 'package:eautoshop_desktop/utilities/custom_exception.dart';
+import 'package:eautoshop_desktop/utilities/image_helper.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +37,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
   }
 
   Future<void> _loadInitialData() async {
+    _page = 1;
     setState(() {
       _initialLoading = true;
       _loadError = null;
@@ -53,10 +56,21 @@ class _CustomerScreenState extends State<CustomerScreen> {
     if (mounted) setState(() => _initialLoading = false);
   }
 
-  Future<void> _search() async {
+  int _page = 1;
+  String _appliedSearch = '';
+
+  Future<void> _search() => _fetchPage(1, refreshFilter: true);
+
+  Future<void> _fetchPage(int page, {bool refreshFilter = false}) async {
+    if (refreshFilter) {
+      _appliedSearch = _searchController.text.trim();
+    }
+    setState(() => _page = page);
     try {
       await context.read<UserProvider>().getCustomers(
-        containsUsername: _searchController.text.trim(),
+        page: page,
+        pageSize: ListPager.size,
+        containsUsername: _appliedSearch,
       );
     } on CustomException catch (error) {
       _showMessage(error.message, isError: true);
@@ -67,7 +81,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
     _searchController.clear();
     setState(() {});
     try {
-      await context.read<UserProvider>().getCustomers();
+      await _search();
     } on CustomException catch (error) {
       _showMessage(error.message, isError: true);
     }
@@ -193,6 +207,12 @@ class _CustomerScreenState extends State<CustomerScreen> {
                   : _buildTable(provider.customers),
             ),
           ),
+          if (!provider.isLoading)
+            ListPager(
+              page: _page,
+              count: provider.countOfItems,
+              onPage: (page) => _fetchPage(page),
+            ),
         ],
       ),
     );
@@ -364,7 +384,7 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
   bool _canChangePassword(User? user) {
     return user != null &&
         user.id != widget.customer.id &&
-        user.roleName?.trim().toLowerCase() == 'manager';
+        user.roleName?.trim().toLowerCase() == UserRoles.manager;
   }
 
   void _togglePasswordChange(bool? value) {
@@ -470,7 +490,7 @@ class _CustomerEditDialogState extends State<_CustomerEditDialog> {
       address: _emptyToNull(_address.text),
       postalCode: _emptyToNull(_postalCode.text),
       cityId: _cityId,
-      image: _imageChanged ? (_image ?? '') : null,
+      image: _imageChanged ? ImageHelper.prepareForUpload(_image ?? '') : null,
     );
     try {
       await context.read<UserProvider>().updateUser(

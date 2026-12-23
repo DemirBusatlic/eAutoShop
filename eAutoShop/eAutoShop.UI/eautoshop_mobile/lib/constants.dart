@@ -1,9 +1,8 @@
 class ApiHost {
-  static const address = String.fromEnvironment(
-    "API_HOST",
-    defaultValue: "10.0.2.2",
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:5236',
   );
-  static const port = String.fromEnvironment("API_PORT", defaultValue: "5236");
 }
 
 class AppConstants {
@@ -44,4 +43,8 @@ class AppRadius {
   static const double defaultRadius = 16.0;
   static const double textFieldRadius = 12.0;
   static const double buttonRadius = 12.0;
+}
+
+abstract final class UserRoles {
+  static const String customer = 'customer';
 }

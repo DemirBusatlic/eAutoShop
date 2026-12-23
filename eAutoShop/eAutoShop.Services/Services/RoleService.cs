@@ -15,5 +15,10 @@ namespace eAutoShop.Services.Services
     public class RoleService : BaseService<RoleModel, Role, RoleSearchObject>, IRoleService
     {
         public RoleService(AutoShopContext context, IMapper mapper) : base(context, mapper) { }
+
+        public override IQueryable<Role> AddFilter(IQueryable<Role> query, RoleSearchObject? search = null)
+        {
+            return query.OrderBy(x => x.Name).ThenBy(x => x.Id);
+        }
     }
 }

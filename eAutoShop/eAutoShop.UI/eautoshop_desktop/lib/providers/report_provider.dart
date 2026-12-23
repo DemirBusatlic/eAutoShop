@@ -17,7 +17,7 @@ import 'package:eautoshop_desktop/models/report/top_selling_product_item.dart';
 class ReportProvider with ChangeNotifier {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
-  String get _baseUrl => 'http://${ApiHost.address}:${ApiHost.port}/Report';
+  String get _baseUrl => '${ApiHost.baseUrl}/Report';
 
   Future<Map<String, String>> _headers() async {
     final token = await _storage.read(key: 'jwt_token');

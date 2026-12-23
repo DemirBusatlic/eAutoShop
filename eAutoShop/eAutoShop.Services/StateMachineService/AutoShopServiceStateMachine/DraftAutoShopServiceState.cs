@@ -77,7 +77,7 @@ namespace eAutoShop.Services.StateMachineService.AutoShopServiceStateMachine
                 throw new UserException("Please insert service description before activating service!");
             }
 
-            entity.State = AutoShopServiceStates.Active; ;
+            entity.State = AutoShopServiceStates.Active;
 
             await _context.SaveChangesAsync();
 

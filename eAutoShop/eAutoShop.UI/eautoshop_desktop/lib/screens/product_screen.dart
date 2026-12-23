@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:eautoshop_desktop/constants.dart';
 import 'package:eautoshop_desktop/models/car_model/car_model.dart';
 import 'package:eautoshop_desktop/models/car_model/car_models_by_manufacturer.dart';
@@ -10,6 +7,7 @@ import 'package:eautoshop_desktop/providers/car_models_by_manufacturer_provider.
 import 'package:eautoshop_desktop/providers/product_category_provider.dart';
 import 'package:eautoshop_desktop/providers/product_provider.dart';
 import 'package:eautoshop_desktop/utilities/custom_exception.dart';
+import 'package:eautoshop_desktop/utilities/image_helper.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -127,11 +125,45 @@ class _ProductScreenState extends State<ProductScreen> {
     await _search();
   }
 
+  Future<Product?> _loadProductDetail(int id) async {
+    try {
+      return await context.read<ProductProvider>().getById(
+        id: id,
+        fromJson: Product.fromJson,
+      );
+    } catch (error) {
+      if (mounted) {
+        _showMessage(
+          error is CustomException
+              ? error.message
+              : 'Učitavanje detalja nije uspjelo.',
+          isError: true,
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _viewProduct(int id) async {
+    final detail = await _loadProductDetail(id);
+    if (!mounted || detail == null) {
+      return;
+    }
+    _showProductDetails(context, detail);
+  }
+
   Future<void> _openProductDialog([Product? product]) async {
+    final detail = product == null
+        ? null
+        : await _loadProductDetail(product.id);
+    if (!mounted || (product != null && detail == null)) {
+      return;
+    }
+
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _ProductDialog(product: product),
+      builder: (_) => _ProductDialog(product: detail),
     );
 
     if (saved == true && mounted) {
@@ -315,8 +347,7 @@ class _ProductScreenState extends State<ProductScreen> {
                         final product = provider.products[index];
                         return _ProductCard(
                           product: product,
-                          onDetails: () =>
-                              _showProductDetails(context, product),
+                          onDetails: () => _viewProduct(product.id),
                           onEdit: () => _openProductDialog(product),
                           onDelete: () => _deleteProduct(product),
                           onActivate: () =>
@@ -563,7 +594,7 @@ class _ProductImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bytes = _decodeBase64(imageData);
+    final bytes = ImageHelper.decode(imageData);
     if (bytes == null) {
       return const ColoredBox(
         color: Color(0xFFF0F3F8),
@@ -678,7 +709,6 @@ class _ProductFilterDialogState extends State<_ProductFilterDialog> {
   bool? _withDiscount;
   int? _categoryId;
   int? _manufacturerId;
-  int? _modelToAdd;
   late List<int> _modelIds;
 
   @override
@@ -766,7 +796,6 @@ class _ProductFilterDialogState extends State<_ProductFilterDialog> {
                 onChanged: (value) {
                   setState(() {
                     _manufacturerId = value;
-                    _modelToAdd = null;
                     _modelIds.clear();
                   });
                 },
@@ -774,8 +803,7 @@ class _ProductFilterDialogState extends State<_ProductFilterDialog> {
               if (selectedGroup != null) ...[
                 const SizedBox(height: AppPadding.medium),
                 DropdownButtonFormField<int?>(
-                  key: ValueKey(_manufacturerId),
-                  initialValue: _modelToAdd,
+                  key: ValueKey((_manufacturerId, _modelIds.length)),
                   decoration: const InputDecoration(labelText: 'Model vozila'),
                   items: selectedGroup.models
                       .where((model) => !_modelIds.contains(model.id))
@@ -789,8 +817,7 @@ class _ProductFilterDialogState extends State<_ProductFilterDialog> {
                   onChanged: (value) {
                     if (value == null) return;
                     setState(() {
-                      _modelIds.add(value);
-                      _modelToAdd = null;
+                      if (!_modelIds.contains(value)) _modelIds.add(value);
                     });
                   },
                 ),
@@ -866,9 +893,9 @@ class _ProductDialogState extends State<_ProductDialog> {
 
   int? _categoryId;
   int? _manufacturerId;
-  int? _modelToAdd;
   late List<int> _modelIds;
   String? _base64Image;
+  String? _imageForUpload;
   bool _saving = false;
 
   bool get _isEditing => widget.product != null;
@@ -918,7 +945,16 @@ class _ProductDialogState extends State<_ProductDialog> {
       }
 
       final bytes = await file.readAsBytes();
-      if (mounted) setState(() => _base64Image = base64Encode(bytes));
+      if (!mounted) {
+        return;
+      }
+      final image = ImageHelper.encode(bytes);
+      setState(() {
+        _base64Image = image;
+        _imageForUpload = image;
+      });
+    } on FormatException catch (error) {
+      _showError(error.message);
     } catch (_) {
       _showError('Odabrana slika nije mogla biti učitana.');
     }
@@ -941,7 +977,7 @@ class _ProductDialogState extends State<_ProductDialog> {
         name: _nameController.text.trim(),
         price: _parseNumber(_priceController.text),
         discount: _parseNumber(_discountController.text)! / 100,
-        imageData: _base64Image,
+        imageData: _imageForUpload,
         description: _descriptionController.text.trim(),
         carModelIds: _modelIds,
         productCategoryId: _categoryId,
@@ -1039,11 +1075,14 @@ class _ProductDialogState extends State<_ProductDialog> {
                                   : 'Promijeni sliku',
                             ),
                           ),
-                          if (!_isEditing && _base64Image != null)
+                          if (_base64Image != null)
                             TextButton(
                               onPressed: _saving
                                   ? null
-                                  : () => setState(() => _base64Image = null),
+                                  : () => setState(() {
+                                      _base64Image = null;
+                                      _imageForUpload = _isEditing ? '' : null;
+                                    }),
                               child: const Text('Ukloni sliku'),
                             ),
                           const SizedBox(height: AppPadding.small),
@@ -1130,7 +1169,6 @@ class _ProductDialogState extends State<_ProductDialog> {
                             : (value) {
                                 setState(() {
                                   _manufacturerId = value;
-                                  _modelToAdd = null;
                                 });
                               },
                       ),
@@ -1138,8 +1176,7 @@ class _ProductDialogState extends State<_ProductDialog> {
                     SizedBox(
                       width: 340,
                       child: DropdownButtonFormField<int>(
-                        key: ValueKey(_manufacturerId),
-                        initialValue: _modelToAdd,
+                        key: ValueKey((_manufacturerId, _modelIds.length)),
                         decoration: const InputDecoration(
                           labelText: 'Dodaj model vozila',
                           prefixIcon: Icon(Icons.commute_outlined),
@@ -1162,8 +1199,9 @@ class _ProductDialogState extends State<_ProductDialog> {
                             : (value) {
                                 if (value == null) return;
                                 setState(() {
-                                  _modelIds.add(value);
-                                  _modelToAdd = null;
+                                  if (!_modelIds.contains(value)) {
+                                    _modelIds.add(value);
+                                  }
                                 });
                               },
                       ),
@@ -1377,13 +1415,4 @@ CarModelsByManufacturer? _groupForManufacturer(
     if (group.manufacturer.id == manufacturerId) return group;
   }
   return null;
-}
-
-Uint8List? _decodeBase64(String? value) {
-  if (value == null || value.trim().isEmpty) return null;
-  try {
-    return base64Decode(value.contains(',') ? value.split(',').last : value);
-  } catch (_) {
-    return null;
-  }
 }

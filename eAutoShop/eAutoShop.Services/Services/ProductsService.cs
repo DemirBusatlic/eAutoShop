@@ -1,4 +1,6 @@
-﻿using eAutoShop.Model.Exceptions;
+﻿using Microsoft.AspNetCore.Http;
+using System.Security.Claims;
+using eAutoShop.Model.Exceptions;
 using eAutoShop.Model.Model;
 using eAutoShop.Model.Request;
 using eAutoShop.Model.SearchObjects;
@@ -20,10 +22,12 @@ namespace eAutoShop.Services.Services
     public class ProductsService : BaseCRUDService<ProductModel, Product, ProductSearchObject, ProductInsertRequest, ProductUpdateRequest>, IProductService
     {
         private readonly BaseProductState _baseProductState;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public ProductsService(AutoShopContext context, IMapper mapper, BaseProductState baseProductState): base(context, mapper)
+        public ProductsService(AutoShopContext context, IMapper mapper, BaseProductState baseProductState, IHttpContextAccessor httpContextAccessor) : base(context, mapper)
         {
             _baseProductState = baseProductState;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public override IQueryable<Product> AddInclude(IQueryable<Product> query, ProductSearchObject? search = null)
@@ -38,9 +42,11 @@ namespace eAutoShop.Services.Services
 
         public override IQueryable<Product> AddFilter(IQueryable<Product> query, ProductSearchObject? search = null)
         {
+            query = ApplyVisibilityFilter(query);
+
             if (!string.IsNullOrWhiteSpace(search?.Starts))
             {
-                query = query.Where(x =>x.Name != null && x.Name.StartsWith(search.Starts));
+                query = query.Where(x => x.Name != null && x.Name.StartsWith(search.Starts));
             }
 
             if (!string.IsNullOrWhiteSpace(search?.Contains))
@@ -65,21 +71,45 @@ namespace eAutoShop.Services.Services
                 query = query.Where(x => x.ProductCategoryId == search.ProductCategoryId.Value);
             }
 
-            if (search?.CarModelIds != null &&
-                search.CarModelIds.Count > 0)
+            if (search?.CarModelIds != null && search.CarModelIds.Count > 0)
             {
                 var ids = search.CarModelIds.Distinct().ToList();
 
-                query = query.Where(x =>x.CarModels.Any(cm => ids.Contains(cm.Id)));
+                query = query.Where(x => x.CarModels.Any(cm => ids.Contains(cm.Id)));
             }
-            else if (search?.CarManufacturerId.HasValue == true &&search.CarManufacturerId.Value > 0)
+            else if (search?.CarManufacturerId.HasValue == true && search.CarManufacturerId.Value > 0)
             {
-                query = query.Where(x =>x.CarModels.Any(cm => cm.CarManufacturerId == search.CarManufacturerId.Value));
+                query = query.Where(x => x.CarModels.Any(cm => cm.CarManufacturerId == search.CarManufacturerId.Value));
             }
 
-            query = query.OrderBy(x => x.Name);
+            query = query.OrderBy(x => x.Name).ThenBy(x => x.Id);
 
             return query;
+        }
+
+        public override IQueryable<Product> AddFilterById(IQueryable<Product> query, int id)
+        {
+            return base.AddFilterById(ApplyVisibilityFilter(query), id);
+        }
+
+        private IQueryable<Product> ApplyVisibilityFilter(IQueryable<Product> query)
+        {
+            var user = _httpContextAccessor.HttpContext?.User
+                ?? throw new UserException("Unauthorized.");
+
+            var role = user.FindFirst(ClaimTypes.Role)?.Value?.Trim().ToLowerInvariant();
+
+            if (role == UserRoles.Customer)
+            {
+                return query.Where(x => x.State == ProductStates.Active);
+            }
+
+            if (role == UserRoles.Manager || role == UserRoles.Salesperson || role == UserRoles.Technician)
+            {
+                return query;
+            }
+
+            throw new UserException("Unauthorized.");
         }
 
         public override async Task<ProductModel> Insert(ProductInsertRequest request)
@@ -158,6 +188,23 @@ namespace eAutoShop.Services.Services
             var state = _baseProductState.CreateState(entity?.State ?? ProductStates.Initial);
 
             return await state.AllowedActions();
+        }
+        protected override List<ProductModel> MapList(List<Product> entities)
+        {
+            var config = _mapper.Config.Fork(settings =>
+            {
+                settings.ForType<Product, ProductModel>()
+                    .Ignore(destination => destination.ImageData!);
+            });
+
+            var models = entities.Adapt<List<ProductModel>>(config);
+
+            for (var i = 0; i < entities.Count; i++)
+            {
+                models[i].ImageData = ThumbnailHelper.Create(entities[i].Image);
+            }
+
+            return models;
         }
     }
 }

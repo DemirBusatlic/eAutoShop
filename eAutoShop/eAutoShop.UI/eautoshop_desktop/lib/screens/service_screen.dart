@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:eautoshop_desktop/constants.dart';
 import 'package:eautoshop_desktop/models/auto_shop_service/auto_shop_service.dart';
 import 'package:eautoshop_desktop/models/auto_shop_service/auto_shop_service_insert_update.dart';
@@ -8,6 +5,7 @@ import 'package:eautoshop_desktop/models/auto_shop_service/auto_shop_service_sea
 import 'package:eautoshop_desktop/providers/auto_shop_service_provider.dart';
 import 'package:eautoshop_desktop/providers/service_type_provider.dart';
 import 'package:eautoshop_desktop/utilities/custom_exception.dart';
+import 'package:eautoshop_desktop/utilities/image_helper.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -116,7 +114,41 @@ class _ServiceScreenState extends State<ServiceScreen> {
     await _search();
   }
 
+  Future<AutoShopService?> _loadServiceDetail(int id) async {
+    try {
+      return await context.read<AutoShopServiceProvider>().getById(
+        id: id,
+        fromJson: AutoShopService.fromJson,
+      );
+    } catch (error) {
+      if (mounted) {
+        _showMessage(
+          error is CustomException
+              ? error.message
+              : 'Učitavanje detalja nije uspjelo.',
+          isError: true,
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _viewService(int id) async {
+    final detail = await _loadServiceDetail(id);
+    if (!mounted || detail == null) {
+      return;
+    }
+    _showServiceDetails(context, detail);
+  }
+
   Future<void> _openServiceDialog([AutoShopService? service]) async {
+    final detail = service == null
+        ? null
+        : await _loadServiceDetail(service.id);
+    if (!mounted || (service != null && detail == null)) {
+      return;
+    }
+
     if (context.read<ServiceTypeProvider>().types.isEmpty) {
       _showMessage(
         'Nema dostupnih vrsta usluga. Uslugu nije moguće dodati.',
@@ -128,7 +160,7 @@ class _ServiceScreenState extends State<ServiceScreen> {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _ServiceDialog(service: service),
+      builder: (_) => _ServiceDialog(service: detail),
     );
 
     if (saved == true && mounted) {
@@ -310,8 +342,7 @@ class _ServiceScreenState extends State<ServiceScreen> {
                         final service = provider.services[index];
                         return _ServiceCard(
                           service: service,
-                          onDetails: () =>
-                              _showServiceDetails(context, service),
+                          onDetails: () => _viewService(service.id),
                           onEdit: () => _openServiceDialog(service),
                           onDelete: () => _deleteService(service),
                           onActivate: () =>
@@ -588,7 +619,7 @@ class _ServiceImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bytes = _decodeBase64(imageData);
+    final bytes = ImageHelper.decode(imageData);
     if (bytes == null) {
       return const ColoredBox(
         color: Color(0xFFF0F3F8),
@@ -809,6 +840,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
 
   int? _serviceTypeId;
   String? _base64Image;
+  String? _imageForUpload;
   bool _saving = false;
 
   bool get _isEditing => widget.service != null;
@@ -863,7 +895,16 @@ class _ServiceDialogState extends State<_ServiceDialog> {
       }
 
       final bytes = await file.readAsBytes();
-      if (mounted) setState(() => _base64Image = base64Encode(bytes));
+      if (!mounted) {
+        return;
+      }
+      final image = ImageHelper.encode(bytes);
+      setState(() {
+        _base64Image = image;
+        _imageForUpload = image;
+      });
+    } on FormatException catch (error) {
+      _showError(error.message);
     } catch (_) {
       _showError('Odabrana slika nije mogla biti učitana.');
     }
@@ -879,7 +920,7 @@ class _ServiceDialogState extends State<_ServiceDialog> {
         name: _nameController.text.trim(),
         price: _parseNumber(_priceController.text),
         discount: _parseNumber(_discountController.text)! / 100,
-        imageData: _base64Image,
+        imageData: _imageForUpload,
         description: _descriptionController.text.trim(),
         details: _emptyToNull(_detailsController.text),
         duration: _durationForApi(_durationController.text),
@@ -986,16 +1027,19 @@ class _ServiceDialogState extends State<_ServiceDialog> {
                             onPressed: _saving ? null : _pickImage,
                             icon: const Icon(Icons.image_outlined),
                             label: Text(
-                              _decodeBase64(_base64Image) == null
+                              ImageHelper.decode(_base64Image) == null
                                   ? 'Odaberi sliku'
                                   : 'Promijeni sliku',
                             ),
                           ),
-                          if (_decodeBase64(_base64Image) != null)
+                          if (ImageHelper.decode(_base64Image) != null)
                             TextButton(
                               onPressed: _saving
                                   ? null
-                                  : () => setState(() => _base64Image = ''),
+                                  : () => setState(() {
+                                      _base64Image = '';
+                                      _imageForUpload = '';
+                                    }),
                               child: const Text('Ukloni sliku'),
                             ),
                           const SizedBox(height: AppPadding.small),
@@ -1278,13 +1322,4 @@ String _durationForApi(String value) {
   final hours = int.parse(parts[0]);
   final minutes = int.parse(parts[1]);
   return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:00';
-}
-
-Uint8List? _decodeBase64(String? value) {
-  if (value == null || value.trim().isEmpty) return null;
-  try {
-    return base64Decode(value.contains(',') ? value.split(',').last : value);
-  } catch (_) {
-    return null;
-  }
 }

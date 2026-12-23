@@ -13,17 +13,22 @@ class ProductCategoryProvider
 
   Future<void> getCategories({
     String? name,
-    int page = 1,
+    int? page,
     int pageSize = 100,
   }) async {
     isLoading = true;
     notifyListeners();
 
     try {
-      final SearchResult<ProductCategory> searchResult = await get(
-        filter: {'name': name, 'page': page, 'pageSize': pageSize},
-        fromJson: ProductCategory.fromJson,
-      );
+      final SearchResult<ProductCategory> searchResult = page == null
+          ? await getAllPages(
+              filter: {'name': name},
+              fromJson: ProductCategory.fromJson,
+            )
+          : await get(
+              filter: {'name': name, 'page': page, 'pageSize': pageSize},
+              fromJson: ProductCategory.fromJson,
+            );
 
       categories = searchResult.result;
       countOfItems = searchResult.count;
@@ -39,17 +44,13 @@ class ProductCategoryProvider
 
   Future<void> insertCategory(CatalogNameRequest request) async {
     await insert(request, toJson: (item) => item.toJson());
-    await getCategories();
   }
 
   Future<void> updateCategory(int id, CatalogNameRequest request) async {
     await update(id: id, item: request, toJson: (item) => item.toJson());
-
-    await getCategories();
   }
 
   Future<void> deleteCategory(int id) async {
     await delete(id);
-    await getCategories();
   }
 }

@@ -15,10 +15,8 @@ class CarModelsByManufacturerProvider
     notifyListeners();
 
     try {
-      final SearchResult<CarModelsByManufacturer> searchResult = await get(
-        filter: const {'page': 1, 'pageSize': 100},
-        fromJson: CarModelsByManufacturer.fromJson,
-      );
+      final SearchResult<CarModelsByManufacturer> searchResult =
+          await getAllPages(fromJson: CarModelsByManufacturer.fromJson);
 
       modelsByManufacturer = searchResult.result;
       countOfItems = searchResult.count;

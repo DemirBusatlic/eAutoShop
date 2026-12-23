@@ -14,14 +14,10 @@ class AppointmentDetailProvider
     isLoading = true;
     notifyListeners();
 
-    final Map<String, dynamic> queryParams = {
-      'AppointmentId': appointmentId,
-      'Page': 1,
-      'PageSize': 100,
-    };
+    final Map<String, dynamic> queryParams = {'AppointmentId': appointmentId};
 
     try {
-      final SearchResult<AppointmentDetail> searchResult = await get(
+      final SearchResult<AppointmentDetail> searchResult = await getAllPages(
         filter: queryParams,
         fromJson: (json) => AppointmentDetail.fromJson(json),
       );

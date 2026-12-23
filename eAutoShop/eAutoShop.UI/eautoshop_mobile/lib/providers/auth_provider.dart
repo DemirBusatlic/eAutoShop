@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:eautoshop_mobile/providers/base_provider.dart';
 import 'package:eautoshop_mobile/services/signalr_notifications_service.dart';
 import 'package:eautoshop_mobile/utilities/custom_exception.dart';
+import 'package:eautoshop_mobile/constants.dart';
 
 class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
   AuthProvider(this._signalRService) : super('Auth');
@@ -64,7 +65,7 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
 
       final roleName = currentUser['roleName']?.toString().trim().toLowerCase();
 
-      if (roleName != 'customer') {
+      if (roleName != UserRoles.customer) {
         debugPrint('Sačuvana mobilna sesija ne pripada customer korisniku.');
 
         await _clearLocalSession();
@@ -129,7 +130,7 @@ class AuthProvider extends BaseProvider<AuthProvider, AuthProvider> {
             .trim()
             .toLowerCase();
 
-        if (roleName != 'customer') {
+        if (roleName != UserRoles.customer) {
           throw CustomException('Mobilna aplikacija je dostupna samo kupcima.');
         }
       } catch (_) {

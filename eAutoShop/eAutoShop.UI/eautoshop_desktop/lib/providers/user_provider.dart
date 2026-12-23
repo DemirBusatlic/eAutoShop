@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:eautoshop_desktop/models/user/user.dart';
+import 'package:eautoshop_desktop/constants.dart';
 import 'package:eautoshop_desktop/models/user/user_change_password.dart';
 import 'package:eautoshop_desktop/models/user/user_insert.dart';
 import 'package:eautoshop_desktop/models/user/user_update.dart';
@@ -21,14 +22,21 @@ class UserProvider extends BaseProvider<User, UserInsert> {
   bool isLoading = false;
   bool areTechniciansLoading = false;
 
-  Future<void> getCustomers({String? containsUsername, bool? active}) async {
+  Future<void> getCustomers({
+    String? containsUsername,
+    bool? active,
+    int page = 1,
+    int pageSize = 10,
+  }) async {
     isLoading = true;
     notifyListeners();
 
     try {
       final searchResult = await get(
         filter: {
-          'Role': 'customer',
+          'Role': UserRoles.customer,
+          'Page': page,
+          'PageSize': pageSize,
           'ContainsUsername': containsUsername,
           'Active': active,
         },
@@ -47,44 +55,28 @@ class UserProvider extends BaseProvider<User, UserInsert> {
     }
   }
 
-  Future<void> getEmployees({String? containsUsername, bool? active}) async {
+  Future<void> getEmployees({
+    String? containsUsername,
+    bool? active,
+    int page = 1,
+    int pageSize = 10,
+  }) async {
     isLoading = true;
     notifyListeners();
 
     try {
-      final results = await Future.wait([
-        get(
-          filter: {
-            'Role': 'salesperson',
-            'ContainsUsername': containsUsername,
-            'Active': active,
-          },
-          fromJson: User.fromJson,
-        ),
-        get(
-          filter: {
-            'Role': 'technician',
-            'ContainsUsername': containsUsername,
-            'Active': active,
-          },
-          fromJson: User.fromJson,
-        ),
-      ]);
-
-      employees = [...results[0].result, ...results[1].result];
-
-      employees.sort((first, second) {
-        final firstName = '${first.name ?? ''} ${first.surname ?? ''}'
-            .trim()
-            .toLowerCase();
-        final secondName = '${second.name ?? ''} ${second.surname ?? ''}'
-            .trim()
-            .toLowerCase();
-
-        return firstName.compareTo(secondName);
-      });
-
-      countOfItems = results[0].count + results[1].count;
+      final result = await get(
+        filter: {
+          'EmployeesOnly': true,
+          'ContainsUsername': containsUsername,
+          'Active': active,
+          'Page': page,
+          'PageSize': pageSize,
+        },
+        fromJson: User.fromJson,
+      );
+      employees = result.result;
+      countOfItems = result.count;
     } catch (_) {
       employees = [];
       countOfItems = 0;
@@ -95,18 +87,24 @@ class UserProvider extends BaseProvider<User, UserInsert> {
     }
   }
 
+  List<User> availableEmployees = [];
+
+  Future<void> getAvailableEmployees() async {
+    final result = await getAllPages(
+      filter: const {'EmployeesOnly': true, 'Active': true},
+      fromJson: User.fromJson,
+    );
+    availableEmployees = result.result;
+    notifyListeners();
+  }
+
   Future<void> getTechnicians() async {
     areTechniciansLoading = true;
     notifyListeners();
 
     try {
-      final searchResult = await get(
-        filter: {
-          'Role': 'technician',
-          'Active': true,
-          'Page': 1,
-          'PageSize': 100,
-        },
+      final searchResult = await getAllPages(
+        filter: {'Role': UserRoles.technician, 'Active': true},
         fromJson: User.fromJson,
       );
 

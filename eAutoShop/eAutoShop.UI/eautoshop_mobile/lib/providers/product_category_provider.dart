@@ -15,7 +15,7 @@ class ProductCategoryProvider
     notifyListeners();
 
     try {
-      final SearchResult<ProductCategory> searchResult = await get(
+      final SearchResult<ProductCategory> searchResult = await getAllPages(
         fromJson: (json) => ProductCategory.fromJson(json),
       );
 

@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
   BaseProvider(this.endpoint);
 
-  static const String baseUrl = 'http://${ApiHost.address}:${ApiHost.port}';
+  static const String baseUrl = ApiHost.baseUrl;
 
   final FlutterSecureStorage storage = const FlutterSecureStorage();
   final String endpoint;
@@ -24,6 +24,25 @@ abstract class BaseProvider<T, TInsertUpdate> with ChangeNotifier {
       if (token != null && token.trim().isNotEmpty)
         'Authorization': 'Bearer $token',
     };
+  }
+
+  Future<SearchResult<T>> getAllPages({
+    String customEndpoint = '',
+    Map<String, dynamic>? filter,
+    required T Function(Map<String, dynamic>) fromJson,
+  }) async {
+    final items = <T>[];
+    for (var page = 1; ; page++) {
+      final batch = await get(
+        customEndpoint: customEndpoint,
+        filter: {...?filter, 'Page': page, 'PageSize': 100},
+        fromJson: fromJson,
+      );
+      items.addAll(batch.result);
+      if (items.length >= batch.count || batch.result.isEmpty) {
+        return SearchResult<T>(count: batch.count, result: items);
+      }
+    }
   }
 
   Future<SearchResult<T>> get({

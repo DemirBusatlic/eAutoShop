@@ -5,17 +5,13 @@ using eAutoShop.Services.Database;
 using eAutoShop.Services.Interfaces;
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Identity.Client;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace eAutoShop.Services.Services
 {
-    public class BaseService<T, TDb, TSearch> : IService<T, TSearch> where T : class where TDb : class where TSearch : BaseSearchObject, new()
+    public class BaseService<T, TDb, TSearch> : IService<T, TSearch>
+        where T : class
+        where TDb : class
+        where TSearch : BaseSearchObject, new()
     {
         protected readonly AutoShopContext _context;
         protected readonly IMapper _mapper;
@@ -45,26 +41,35 @@ namespace eAutoShop.Services.Services
             var page = search.Page ?? DefaultPage;
 
             if (page < 1)
+            {
                 page = DefaultPage;
+            }
 
             var pageSize = search.PageSize ?? DefaultPageSize;
 
             if (pageSize < 1)
+            {
                 pageSize = DefaultPageSize;
+            }
             else if (pageSize > MaxPageSize)
+            {
                 pageSize = MaxPageSize;
+            }
 
-            query = query
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize);
+            query = query.Skip((int)Math.Min((long)(page - 1) * pageSize, count)).Take(pageSize);
 
             var list = await query.ToListAsync();
 
             return new PageResult<T>
             {
                 Count = count,
-                Result = _mapper.Map<List<T>>(list)
+                Result = MapList(list)
             };
+        }
+
+        protected virtual List<T> MapList(List<TDb> entities)
+        {
+            return _mapper.Map<List<T>>(entities);
         }
 
         public virtual async Task<T> GetById(int id)
@@ -78,7 +83,9 @@ namespace eAutoShop.Services.Services
             var entity = await query.FirstOrDefaultAsync();
 
             if (entity == null)
+            {
                 throw new UserException("Entity not found.");
+            }
 
             return _mapper.Map<T>(entity);
         }

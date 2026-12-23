@@ -15,9 +15,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace eAutoShop.Services.Services
 {
-    public class EmployeeTaskService: BaseService<EmployeeTaskModel, EmployeeTask, EmployeeTaskSearchObject>,IEmployeeTaskService
+    public class EmployeeTaskService : BaseService<EmployeeTaskModel, EmployeeTask, EmployeeTaskSearchObject>, IEmployeeTaskService
     {
-        public EmployeeTaskService(AutoShopContext context,IMapper mapper): base(context, mapper)
+        public EmployeeTaskService(AutoShopContext context, IMapper mapper) : base(context, mapper)
         {
         }
 
@@ -31,7 +31,7 @@ namespace eAutoShop.Services.Services
         {
             if (!string.IsNullOrWhiteSpace(search?.TitleFTS))
             {
-                query = query.Where(x =>x.Title.Contains(search.TitleFTS));
+                query = query.Where(x => x.Title.Contains(search.TitleFTS));
             }
 
             if (search?.EmployeeId != null)
@@ -59,19 +59,19 @@ namespace eAutoShop.Services.Services
                 query = query.Where(x => x.DueDate <= search.MaxDueDate);
             }
 
-            return query.OrderByDescending(x => x.CreatedAt);
+            return query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id);
         }
 
         public async Task<EmployeeTaskModel> Insert(EmployeeTaskInsertRequest request, string creatorUsername)
         {
-            var creator = await _context.Users.Include(x => x.Role).FirstOrDefaultAsync(x => x.Username == creatorUsername &&x.Active);
+            var creator = await _context.Users.Include(x => x.Role).FirstOrDefaultAsync(x => x.Username == creatorUsername && x.Active);
 
             if (creator == null || creator.Role.Name != UserRoles.Manager)
             {
                 throw new UserException("Samo aktivni menadžer može kreirati zaduženje.");
             }
 
-            var employee = await _context.Users.Include(x => x.Role).FirstOrDefaultAsync(x =>x.Id == request.EmployeeId && x.Active);
+            var employee = await _context.Users.Include(x => x.Role).FirstOrDefaultAsync(x => x.Id == request.EmployeeId && x.Active);
 
             if (employee == null)
             {
@@ -107,13 +107,13 @@ namespace eAutoShop.Services.Services
             return _mapper.Map<EmployeeTaskModel>(entity);
         }
 
-        public async Task<PageResult<EmployeeTaskModel>> GetByEmployee(EmployeeTaskSearchObject? search,string employeeUsername)
+        public async Task<PageResult<EmployeeTaskModel>> GetByEmployee(EmployeeTaskSearchObject? search, string employeeUsername)
         {
-            var employee = await _context.Users.AsNoTracking().FirstOrDefaultAsync(x =>x.Username == employeeUsername && x.Active);
+            var employee = await _context.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Username == employeeUsername && x.Active);
 
             if (employee == null)
             {
-                throw new UserException( "Prijavljeni radnik nije pronađen.");
+                throw new UserException("Prijavljeni radnik nije pronađen.");
             }
 
             search ??= new EmployeeTaskSearchObject();

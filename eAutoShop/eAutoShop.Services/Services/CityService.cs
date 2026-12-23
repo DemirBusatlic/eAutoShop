@@ -9,13 +9,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace eAutoShop.Services.Services
 {
-    public class CityService: BaseCRUDService<CityModel,City,CitySearchObject,CityInsertRequest,CityUpdateRequest>,ICityService
+    public class CityService : BaseCRUDService<CityModel, City, CitySearchObject, CityInsertRequest, CityUpdateRequest>, ICityService
     {
-        public CityService(AutoShopContext context, IMapper mapper): base(context, mapper)
+        public CityService(AutoShopContext context, IMapper mapper) : base(context, mapper)
         {
         }
 
-        public override IQueryable<City> AddFilter(IQueryable<City> query,CitySearchObject? search = null)
+        public override IQueryable<City> AddFilter(IQueryable<City> query, CitySearchObject? search = null)
         {
             if (!string.IsNullOrWhiteSpace(search?.Name))
             {
@@ -24,7 +24,7 @@ namespace eAutoShop.Services.Services
                 query = query.Where(x => x.Name.Contains(name));
             }
 
-            return query.OrderBy(x => x.Name);
+            return query.OrderBy(x => x.Name).ThenBy(x => x.Id);
         }
 
         public override async Task BeforeInsert(City db, CityInsertRequest insert)
@@ -40,7 +40,7 @@ namespace eAutoShop.Services.Services
 
             if (exists)
             {
-                throw new UserException( "Grad sa ovim nazivom već postoji.");
+                throw new UserException("Grad sa ovim nazivom već postoji.");
             }
 
             db.Name = name;

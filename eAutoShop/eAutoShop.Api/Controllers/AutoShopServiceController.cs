@@ -21,6 +21,27 @@ namespace eAutoShop.Api.Controllers
         }
 
         [Authorize(Roles = $"{UserRoles.Manager},{UserRoles.Salesperson},{UserRoles.Technician}")]
+        [HttpPost]
+        public override Task<AutoShopServiceModel> Insert([FromBody] AutoShopServiceInsertRequest insert)
+        {
+            return base.Insert(insert);
+        }
+
+        [Authorize(Roles = $"{UserRoles.Manager},{UserRoles.Salesperson},{UserRoles.Technician}")]
+        [HttpPut("{id}")]
+        public override Task<AutoShopServiceModel> Update(int id, [FromBody] AutoShopServiceUpdateRequest update)
+        {
+            return base.Update(id, update);
+        }
+
+        [Authorize(Roles = $"{UserRoles.Manager},{UserRoles.Salesperson},{UserRoles.Technician}")]
+        [HttpDelete("{id}")]
+        public override Task<IActionResult> Delete(int id)
+        {
+            return base.Delete(id);
+        }
+
+        [Authorize(Roles = $"{UserRoles.Manager},{UserRoles.Salesperson},{UserRoles.Technician}")]
         [HttpPut("{id}/activate")]
         public async Task<AutoShopServiceModel> Activate(int id)
         {

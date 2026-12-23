@@ -15,7 +15,7 @@ class AppointmentDetailProvider
     notifyListeners();
 
     try {
-      final SearchResult<AppointmentDetail> searchResult = await get(
+      final SearchResult<AppointmentDetail> searchResult = await getAllPages(
         filter: {'AppointmentId': appointmentId},
         fromJson: AppointmentDetail.fromJson,
       );

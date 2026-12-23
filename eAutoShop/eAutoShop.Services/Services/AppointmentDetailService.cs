@@ -10,11 +10,11 @@ using System.Security.Claims;
 
 namespace eAutoShop.Services.Services
 {
-    public class AppointmentDetailService: BaseService<AppointmentDetailModel, AppointmentDetail, AppointmentDetailSearchObject>,IAppointmentDetailService
+    public class AppointmentDetailService : BaseService<AppointmentDetailModel, AppointmentDetail, AppointmentDetailSearchObject>, IAppointmentDetailService
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public AppointmentDetailService(AutoShopContext context, IMapper mapper, IHttpContextAccessor httpContextAccessor): base(context, mapper)
+        public AppointmentDetailService(AutoShopContext context, IMapper mapper, IHttpContextAccessor httpContextAccessor) : base(context, mapper)
         {
             _httpContextAccessor = httpContextAccessor;
         }
@@ -33,8 +33,9 @@ namespace eAutoShop.Services.Services
             query = role switch
             {
                 UserRoles.Manager => query,
-                UserRoles.Customer => query.Where(x =>x.Appointment.CustomerId == userId && !x.Appointment.DeletedByCustomer),
-                UserRoles.Technician => query.Where(x => x.Appointment.EmployeeId == userId && !x.Appointment.DeletedByShop), _ => query.Where(x => false)
+                UserRoles.Customer => query.Where(x => x.Appointment.CustomerId == userId && !x.Appointment.DeletedByCustomer),
+                UserRoles.Technician => query.Where(x => x.Appointment.EmployeeId == userId && !x.Appointment.DeletedByShop),
+                _ => query.Where(x => false)
             };
 
             if (search?.AppointmentId is int appointmentId)
@@ -42,7 +43,7 @@ namespace eAutoShop.Services.Services
                 query = query.Where(x => x.AppointmentId == appointmentId);
             }
 
-            return base.AddFilter(query, search);
+            return base.AddFilter(query.OrderBy(x => x.Id), search);
         }
 
         public override IQueryable<AppointmentDetail> AddFilterById(IQueryable<AppointmentDetail> query, int id)

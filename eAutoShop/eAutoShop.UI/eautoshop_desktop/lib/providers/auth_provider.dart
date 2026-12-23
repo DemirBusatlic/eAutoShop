@@ -3,13 +3,18 @@ import 'dart:convert';
 import 'package:eautoshop_desktop/providers/base_provider.dart';
 import 'package:eautoshop_desktop/services/report_notification_service.dart';
 import 'package:eautoshop_desktop/utilities/custom_exception.dart';
+import 'package:eautoshop_desktop/constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class AuthProvider extends BaseProvider<Object?, Object?> {
   AuthProvider() : super('AuthToken');
 
-  static const _desktopRoles = {'manager', 'salesperson', 'technician'};
+  static const _desktopRoles = {
+    UserRoles.manager,
+    UserRoles.salesperson,
+    UserRoles.technician,
+  };
 
   final ReportNotificationService _reportNotificationService =
       ReportNotificationService();
@@ -24,9 +29,9 @@ class AuthProvider extends BaseProvider<Object?, Object?> {
   String? get currentRole => _currentRole;
   String? get currentUsername => _currentUsername;
 
-  bool get isManager => _currentRole == 'manager';
-  bool get isSalesperson => _currentRole == 'salesperson';
-  bool get isTechnician => _currentRole == 'technician';
+  bool get isManager => _currentRole == UserRoles.manager;
+  bool get isSalesperson => _currentRole == UserRoles.salesperson;
+  bool get isTechnician => _currentRole == UserRoles.technician;
 
   ReportNotificationService get reportNotificationService =>
       _reportNotificationService;
