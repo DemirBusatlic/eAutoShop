@@ -73,7 +73,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "test -f /tmp/eautoshop-db-ready && /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -d 190081 -Q \"IF OBJECT_ID(N'dbo.Orders', N'U') IS NULL THROW 50000, 'Database schema not ready', 1; SELECT 1\" >/dev/null 2>&1 || exit 1"
+          "test -f /tmp/eautoshop-db-ready && /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -d 190081 -Q \"IF OBJECT_ID(N'dbo.Orders', N'U') IS NULL THROW 50000, 'Database schema not ready', 1; SELECT 1\" >/dev/null 2>&1 || exit 1"
         ]
       interval: 10s
       timeout: 5s
